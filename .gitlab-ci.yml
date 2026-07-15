@@ -5,12 +5,14 @@
 # index is declared in pyproject.toml and pinned via [tool.uv.sources].
 #
 # - The test job authenticates to that index with ~/.netrc (ci/add-pypi-indices.sh).
-# - The image build runs on a NON-privileged runner (no docker-in-docker), so it
-#   uses kaniko, which can't do BuildKit `RUN --mount=type=secret`. Instead the
-#   ducat index creds are passed as --build-arg into uv's per-index env vars
-#   (UV_INDEX_TUWGEO_USERNAME/_PASSWORD). Build args are not persisted in the
-#   image config or history (only the literal `RUN uv sync` line is), so no token
-#   lands in a layer.
+# - The image build (docker-in-docker) passes the ducat index creds as build
+#   args into uv's per-index env vars (UV_INDEX_TUWGEO_USERNAME/_PASSWORD). Build
+#   args are not persisted in the image config or history (only the literal
+#   `RUN uv sync` line is), so no token lands in a layer.
+#
+# The build-image job MUST carry `tags: [dind]` so it lands on the privileged
+# docker-in-docker runner — the default shared runner is non-privileged and dind
+# can't start there (this is how docker-base-images / conflux-metrics build too).
 #
 # Everything resolves ducat via the uv project interface (uv sync / uv run) —
 # never `uv pip install`, which ignores the source pin and grabs public "ducat".
@@ -39,28 +41,34 @@ test:
 
 build-image:
   stage: build
-  # Daemonless build — the shared runner is non-privileged, so docker-in-docker
-  # can't start. The :debug tag ships a busybox shell for the script below.
-  image:
-    name: gcr.io/kaniko-project/executor:v1.23.2-debug
-    entrypoint: [""]
+  image: docker:27
+  services:
+    - docker:27-dind
+  # Land on the privileged dind runner (see header note).
+  tags:
+    - dind
+  variables:
+    # Plaintext dind on 2375 — avoids the TLS host/port mismatch that silently
+    # breaks the build when DOCKER_TLS_CERTDIR is set but DOCKER_HOST isn't.
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
   script:
-    # Registry auth for the push (kaniko reads /kaniko/.docker/config.json).
-    - mkdir -p /kaniko/.docker
-    - |
-      cat > /kaniko/.docker/config.json <<EOF
-      {"auths":{"$CI_REGISTRY":{"auth":"$(printf "%s:%s" "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')"}}}
-      EOF
-    # Tag with the short SHA + branch/tag slug; also :latest on the default branch.
-    - DESTS="--destination $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA --destination $CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
-    - if [ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]; then DESTS="$DESTS --destination $CI_REGISTRY_IMAGE:latest"; fi
     - >
-      /kaniko/executor
-      --context "$CI_PROJECT_DIR"
-      --dockerfile "$CI_PROJECT_DIR/Dockerfile"
-      --build-arg "UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token"
-      --build-arg "UV_INDEX_TUWGEO_PASSWORD=${PYPI_TOKEN:-$CI_JOB_TOKEN}"
-      $DESTS
+      docker build
+      --build-arg UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token
+      --build-arg UV_INDEX_TUWGEO_PASSWORD="${PYPI_TOKEN:-$CI_JOB_TOKEN}"
+      -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+      -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
+      .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
+    - |
+      if [ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]; then
+        docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
+        docker push "$CI_REGISTRY_IMAGE:latest"
+      fi
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_COMMIT_TAG
