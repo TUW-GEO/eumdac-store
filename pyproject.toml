@@ -1,0 +1,43 @@
+[project]
+name = "eumdac-store"
+version = "0.1.0"
+description = "Robust EUMDAC downloader with integrity validation, quarantine, and a ducat-backed on-disk catalog"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "eumdac>=1.0",
+    "requests>=2.31",
+    "urllib3>=2.0",
+    "python-dotenv>=1.0",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "pyyaml>=6.0",
+    "ducat",
+]
+
+[project.scripts]
+eumdac-store = "eumdac_store.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/eumdac_store"]
+
+# ducat is a private package on the geo GitLab PyPI registry. For LOCAL
+# dev/test we resolve it from the sibling checkout (same pattern
+# ascat-zarr-nrt uses), so `uv sync` works offline. CI and the Docker build
+# ignore this source (`--no-sources`) and install ducat from the group PyPI
+# index configured by ci/add-pypi-indices.sh — see .gitlab-ci.yml / Dockerfile.
+[tool.uv.sources]
+ducat = { path = "../ducat", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+

@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+*.duckdb
+.env
+dist/
+build/
+*.egg-info/
+# uv.lock is intentionally not committed: local dev pins ducat to the ../ducat
+# path source, while CI/Docker resolve it from the GitLab PyPI registry via
+# --no-sources. A committed lock would pin one and fight the other.
+uv.lock
