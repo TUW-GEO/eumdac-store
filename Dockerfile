@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.6
-#
 # Lightweight image for the EUMDAC download stage. No Fortran / GDAL — this is
 # download + validate + ducat catalog only, so it stays far smaller than the
 # ascat-zarr-nrt pipeline image.
@@ -8,12 +6,14 @@
 # vendored, not git). A namespace-conflicting package exists on public PyPI, so
 # pyproject.toml pins ducat to an `explicit` "tuwgeo" index. That pin is only
 # honored by the uv *project* interface (`uv sync`), NOT by `uv pip install`,
-# so we install with `uv sync`. Auth (the index basic-auth creds in ~/.netrc)
-# is passed as a BuildKit *secret* so no token is ever baked into a layer:
+# so we install with `uv sync`. Index auth is passed as build args into uv's
+# per-index env vars (UV_INDEX_TUWGEO_USERNAME/_PASSWORD) — no BuildKit secrets,
+# so this also builds under kaniko on a non-privileged runner. Build args aren't
+# persisted in the image config/history, so no token lands in a layer:
 #
-#   ci/add-pypi-indices.sh "$TOKEN"        # writes ~/.netrc
-#   DOCKER_BUILDKIT=1 docker build \
-#     --secret id=netrc,src=$HOME/.netrc -t eumdac-store .
+#   docker build \
+#     --build-arg UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token \
+#     --build-arg UV_INDEX_TUWGEO_PASSWORD="$TOKEN" -t eumdac-store .
 
 FROM python:3.12-slim
 
@@ -30,11 +30,13 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 
-# Install eumdac-store + deps into /opt/venv (ducat from the private index,
-# authenticated via the mounted ~/.netrc secret). Project interface so the
+# Install eumdac-store + deps into /opt/venv. ducat comes from the private
+# "tuwgeo" index; uv reads the creds from these per-index env vars (set only for
+# this RUN via build args, not persisted in the image). Project interface so the
 # tuwgeo source pin is honored; `uv pip install` would ignore it.
-RUN --mount=type=secret,id=netrc,target=/root/.netrc \
-    NETRC=/root/.netrc uv sync --no-dev --no-editable
+ARG UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token
+ARG UV_INDEX_TUWGEO_PASSWORD
+RUN uv sync --no-dev --no-editable
 
 ENV PATH="/opt/venv/bin:$PATH"
 
