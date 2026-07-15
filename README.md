@@ -29,28 +29,25 @@ What it wraps around plain `eumdac download`:
 
 ## Install
 
-```bash
-uv sync            # local dev: resolves ducat from ../ducat (sibling checkout)
-```
-
-ducat is a private package on the **geo GitLab PyPI registry**, not PyPI.
-
-- **Local dev** uses the sibling `../ducat` checkout (`[tool.uv.sources]`), so
-  `uv sync` works offline — same pattern as ascat-zarr-nrt.
-- **CI + the Docker image** pull ducat from the registry instead. Configure the
-  index once with `ci/add-pypi-indices.sh <token>` (writes
-  `~/.config/uv/uv.toml` + `~/.netrc`), then `uv sync --no-sources` resolves
-  ducat by name. Set `PYPI_GROUP_ID` (the GitLab group id hosting ducat) and,
-  if the CI job token can't read it cross-project, a `PYPI_TOKEN` group access
-  token. See `.gitlab-ci.yml` and `Dockerfile`.
-
-To install from the registry outside CI:
+ducat is a private package on the **geo GitLab PyPI registry** (group 117), not
+public PyPI. `pyproject.toml` declares that registry as an `explicit` index and
+pins ducat to it, so uv resolves ducat from there — the same way in local dev,
+CI, and the Docker build. You only need to supply auth once:
 
 ```bash
-export PYPI_GROUP_ID=<group-id>
-ci/add-pypi-indices.sh <your-gitlab-token>
-uv pip install --no-sources .        # ducat comes from the registry
+ci/add-pypi-indices.sh <your-gitlab-token>   # writes ~/.netrc for the index host
+uv sync                                       # resolves ducat from the registry
 ```
+
+`<your-gitlab-token>` is any token with `read_package_registry` on ducat (a
+personal access token locally; `$CI_JOB_TOKEN` or a group access token in CI).
+
+- **CI + the Docker image** use the same flow. CI runs `ci/add-pypi-indices.sh`
+  then `uv sync`; the image build passes `~/.netrc` in as a BuildKit secret so
+  no token lands in a layer. See `.gitlab-ci.yml` and `Dockerfile`.
+- Install with the uv **project** interface (`uv sync` / `uv run`), never
+  `uv pip install .` — `uv pip` ignores the source pin and would grab the wrong
+  public `ducat`.
 
 ## CLI
 

@@ -1,13 +1,14 @@
 # CI for eumdac-store: run tests, then build + push the download image to the
 # geo GitLab container registry.
 #
-# ducat is a private package on the geo GitLab PyPI registry. Both the test
-# job and the image build resolve it from the *group* PyPI index configured by
-# ci/add-pypi-indices.sh (writes ~/.config/uv/uv.toml + ~/.netrc). The image
-# build passes that config in as BuildKit secrets so no token lands in a layer.
+# ducat is a private package on the geo GitLab PyPI registry (group 117). The
+# index is declared in pyproject.toml; ci/add-pypi-indices.sh only supplies the
+# auth creds (~/.netrc). The image build passes ~/.netrc in as a BuildKit
+# secret so no token lands in a layer. Everything resolves ducat via the uv
+# project interface (uv sync / uv run) — never `uv pip install`, which ignores
+# the source pin and would grab the wrong public "ducat".
 #
 # Required CI/CD variables:
-#   PYPI_GROUP_ID   numeric id of the GitLab group whose registry hosts ducat.
 #   PYPI_TOKEN      (optional) token with read_package_registry — defaults to
 #                   $CI_JOB_TOKEN. Set a group access token here if the job
 #                   token isn't allowed to read ducat's registry cross-project.
@@ -23,8 +24,7 @@ test:
     - pip install --no-cache-dir uv
     - ci/add-pypi-indices.sh "${PYPI_TOKEN:-$CI_JOB_TOKEN}"
   script:
-    # --no-sources: ignore the ../ducat path source; pull ducat from the index.
-    - uv sync --dev --no-sources
+    - uv sync --dev
     - uv run pytest -q
   rules:
     - if: $CI_COMMIT_BRANCH
@@ -45,7 +45,6 @@ build-image:
   script:
     - >
       docker build
-      --secret id=pypi,src=$HOME/.config/uv/uv.toml
       --secret id=netrc,src=$HOME/.netrc
       -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
       -t "$CI_REGISTRY_IMAGE:${CI_COMMIT_REF_SLUG}"
