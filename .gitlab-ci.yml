@@ -73,11 +73,11 @@ build-image:
         --build-arg UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token \
         --build-arg UV_INDEX_TUWGEO_PASSWORD="${PYPI_TOKEN:-$CI_JOB_TOKEN}" \
         "${TAGS[@]}" .
-    - buildah push --retry 5 --retry-delay 10 "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - buildah push --retry 5 --retry-delay 10 "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
+    - buildah push --retry 5 "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - buildah push --retry 5 "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
     - |
       if [ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]; then
-        buildah push --retry 5 --retry-delay 10 "$CI_REGISTRY_IMAGE:latest"
+        buildah push --retry 5 "$CI_REGISTRY_IMAGE:latest"
       fi
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
