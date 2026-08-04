@@ -5,14 +5,17 @@
 # index is declared in pyproject.toml and pinned via [tool.uv.sources].
 #
 # - The test job authenticates to that index with ~/.netrc (ci/add-pypi-indices.sh).
-# - The image build (docker-in-docker) passes the ducat index creds as build
-#   args into uv's per-index env vars (UV_INDEX_TUWGEO_USERNAME/_PASSWORD). Build
-#   args are not persisted in the image config or history (only the literal
-#   `RUN uv sync` line is), so no token lands in a layer.
+# - The image build uses buildah (rootless, no privileged runner needed) and
+#   passes the ducat index creds as build args into uv's per-index env vars
+#   (UV_INDEX_TUWGEO_USERNAME/_PASSWORD). Build args are not persisted in the
+#   image config or history (only the literal `RUN uv sync` line is), so no
+#   token lands in a layer.
 #
-# The build-image job MUST carry `tags: [dind]` so it lands on the privileged
-# docker-in-docker runner — the default shared runner is non-privileged and dind
-# can't start there (this is how docker-base-images / conflux-metrics build too).
+# The build-image job MUST carry `tags: [buildah]` so it lands on Runner #17
+# (shell executor with rootless buildah installed; tags "buildah"/"kaniko",
+# per GEO IT). No `image:`/`services:` — the job runs directly on the runner
+# host. The default shared runner is non-privileged, so docker-in-dind is not
+# an option (docker-base-images / conflux-metrics build this way too).
 #
 # Everything resolves ducat via the uv project interface (uv sync / uv run) —
 # never `uv pip install`, which ignores the source pin and grabs public "ducat".
@@ -41,33 +44,30 @@ test:
 
 build-image:
   stage: build
-  image: docker:27
-  services:
-    - docker:27-dind
-  # Land on the privileged dind runner (see header note).
+  # Land on Runner #17 with rootless buildah (see header note).
   tags:
-    - dind
-  variables:
-    # Plaintext dind on 2375 — avoids the TLS host/port mismatch that silently
-    # breaks the build when DOCKER_TLS_CERTDIR is set but DOCKER_HOST isn't.
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
+    - buildah
   before_script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - command -v buildah >/dev/null || { echo "buildah not found on this runner — check Runner #17 config"; exit 1; }
+    - echo "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
-    - >
-      docker build
-      --build-arg UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token
-      --build-arg UV_INDEX_TUWGEO_PASSWORD="${PYPI_TOKEN:-$CI_JOB_TOKEN}"
-      -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-      -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
-      .
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
+    # Tag short-sha + ref-slug always; +latest on the default branch. Build
+    # args feed uv's per-index creds for the private ducat index (see Dockerfile).
+    - |
+      set -e
+      TAGS=(-t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG")
+      if [ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]; then
+        TAGS+=(-t "$CI_REGISTRY_IMAGE:latest")
+      fi
+      buildah build --format=docker \
+        --build-arg UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token \
+        --build-arg UV_INDEX_TUWGEO_PASSWORD="${PYPI_TOKEN:-$CI_JOB_TOKEN}" \
+        "${TAGS[@]}" .
+    - buildah push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - buildah push "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
     - |
       if [ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]; then
-        docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
-        docker push "$CI_REGISTRY_IMAGE:latest"
+        buildah push "$CI_REGISTRY_IMAGE:latest"
       fi
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
