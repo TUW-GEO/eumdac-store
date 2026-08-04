@@ -12,10 +12,15 @@
 #   token lands in a layer.
 #
 # The build-image job MUST carry `tags: [buildah]` so it lands on Runner #17
-# (shell executor with rootless buildah installed; tags "buildah"/"kaniko",
-# per GEO IT). No `image:`/`services:` — the job runs directly on the runner
-# host. The default shared runner is non-privileged, so docker-in-dind is not
-# an option (docker-base-images / conflux-metrics build this way too).
+# ("rsmount"; tags "buildah"/"kaniko", per GEO IT). It is a NON-privileged
+# docker executor, so docker-in-dind is not an option — instead we use the
+# official quay.io/buildah/stable image with vfs storage (no overlay mounts
+# available without privileged), fully rootless.
+#
+# NOTE (runner config): Runner #17 currently fails in the prepare phase with
+# `invalid mount path: 'builds_dir' mount path must be absolute` — its
+# config.toml [runners.docker] needs absolute builds_dir/cache_dir paths
+# (e.g. /builds and /cache). Fix that before this job can run.
 #
 # Everything resolves ducat via the uv project interface (uv sync / uv run) —
 # never `uv pip install`, which ignores the source pin and grabs public "ducat".
@@ -47,6 +52,11 @@ build-image:
   # Land on Runner #17 with rootless buildah (see header note).
   tags:
     - buildah
+  image: quay.io/buildah/stable:v1.43.1
+  variables:
+    # Unprivileged docker executor: no fuse/overlay mount, so force vfs so
+    # buildah stays fully rootless.
+    STORAGE_DRIVER: vfs
   before_script:
     - command -v buildah >/dev/null || { echo "buildah not found on this runner — check Runner #17 config"; exit 1; }
     - echo "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
