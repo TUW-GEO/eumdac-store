@@ -58,7 +58,7 @@ build-image:
     # buildah stays fully rootless.
     STORAGE_DRIVER: vfs
   before_script:
-    - command -v buildah >/dev/null || { echo "buildah not found on this runner — check Runner #17 config"; exit 1; }
+    - command -v buildah >/dev/null || { echo "buildah missing from pinned image"; exit 1; }
     - echo "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
     # Tag short-sha + ref-slug always; +latest on the default branch. Build
