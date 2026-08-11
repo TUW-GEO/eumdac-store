@@ -7,10 +7,11 @@ directly by the fetcher — never through this model — matching how
 ascat-zarr-nrt handles them.
 
 ``filename_pattern`` is the regex ducat's ``RegexExtractor`` uses to pull
-(sat, start, end) out of a raw filename; the default is the ASCAT SZF
-pattern (identical to ``ducat.examples.ascat.RAW``). Point ``collection_id``,
-``filename_glob`` and ``filename_pattern`` at another collection to reuse the
-whole tool without code changes.
+(sat, start, end) out of a raw filename. The product-defining fields
+(``collection_id``, ``product_name``, ``filename_glob``, ``filename_pattern``
+and the regex group indices) are **required**, with no defaults — the ASCAT
+SZF values ship as ``examples/ascat_szf.yaml``. Point these fields at another
+collection to reuse the whole tool without code changes.
 """
 
 from __future__ import annotations
@@ -28,11 +29,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # bans, so the parallel fetch path clamps to this regardless of caller intent.
 MAX_PARALLEL_CONNECTIONS = 10
 
-# Default ASCAT SZF filename regex — matches ducat.examples.ascat.RAW so a
-# catalog synced by either tool has identical columns.
-DEFAULT_FILENAME_PATTERN = r"ASCA_SZF_1B_(M\d{2})_(\d{14})Z_(\d{14})Z_.+\.zip$"
-DEFAULT_COLLECTION_ID = "EO:EUM:DAT:METOP:ASCSZF1B"
-
 
 class StoreConfig(BaseSettings):
     """Downloader configuration.
@@ -44,18 +40,16 @@ class StoreConfig(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="EUMDAC_STORE_", extra="ignore")
 
-    collection_id: str = DEFAULT_COLLECTION_ID
+    collection_id: str
     download_dir: Path = Field(default_factory=lambda: Path("data/swaths"))
     catalog_path: Path = Field(default_factory=lambda: Path("data/catalog.duckdb"))
 
-    # ducat product wiring (defaults describe ASCAT SZF raw zips).
-    product_name: str = "raw"
-    filename_glob: str = "*.zip"
-    filename_pattern: str = DEFAULT_FILENAME_PATTERN
-    # 1-based regex group indices for the ducat RegexExtractor.
-    sat_group: int = 1
-    start_group: int = 2
-    end_group: int = 3
+    product_name: str
+    filename_glob: str
+    filename_pattern: str
+    sat_group: int
+    start_group: int
+    end_group: int
 
     # Download behaviour.
     max_workers: int = MAX_PARALLEL_CONNECTIONS

@@ -16,6 +16,16 @@ import pytest
 from eumdac_store.config import StoreConfig
 from eumdac_store.fetcher import EumdacFetcher
 
+ASCAT_SZF = {
+    "collection_id": "EO:EUM:DAT:METOP:ASCSZF1B",
+    "product_name": "raw",
+    "filename_glob": "*.zip",
+    "filename_pattern": r"ASCA_SZF_1B_(M\d{2})_(\d{14})Z_(\d{14})Z_.+\.zip$",
+    "sat_group": 1,
+    "start_group": 2,
+    "end_group": 3,
+}
+
 
 class StubProduct:
     def __init__(
@@ -74,6 +84,7 @@ def config(tmp_path) -> StoreConfig:
     return StoreConfig(
         download_dir=tmp_path / "swaths",
         catalog_path=tmp_path / "catalog.duckdb",
+        **ASCAT_SZF,
     )
 
 

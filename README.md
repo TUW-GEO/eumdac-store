@@ -52,22 +52,25 @@ personal access token locally; `$CI_JOB_TOKEN` or a group access token in CI).
 ## CLI
 
 ```bash
-# Download the last day, skipping anything the catalog already has:
-eumdac-store download --days 1 \
+# Download the last day, skipping anything the catalog already has.
+# Product wiring (collection, filename pattern, ...) is required and comes
+# from a config file — the ASCAT SZF values ship in examples/ascat_szf.yaml:
+eumdac-store download --config examples/ascat_szf.yaml --days 1 \
   --download-dir /data/swaths \
   --catalog-path /data/catalog/ascat_raw.duckdb
 
 # Explicit window:
-eumdac-store download --start 2026-01-01T00:00 --end 2026-01-02T00:00 ...
+eumdac-store download --config examples/ascat_szf.yaml \
+  --start 2026-01-01T00:00 --end 2026-01-02T00:00 ...
 
 # List products without downloading:
-eumdac-store list --days 1 ...
+eumdac-store list --config examples/ascat_szf.yaml --days 1 ...
 
 # Re-sync the catalog from disk (no EUMDAC calls):
-eumdac-store sync ...
+eumdac-store sync --config examples/ascat_szf.yaml ...
 
 # Sync status + quarantine sidecar count:
-eumdac-store status ...
+eumdac-store status --config examples/ascat_szf.yaml ...
 ```
 
 Credentials come from `EUMDAC_KEY` / `EUMDAC_SECRET` in the environment or a
@@ -79,7 +82,7 @@ Credentials come from `EUMDAC_KEY` / `EUMDAC_SECRET` in the environment or a
 ```python
 from eumdac_store import EumdacStore, StoreConfig
 
-store = EumdacStore(StoreConfig(
+store = EumdacStore(StoreConfig.from_yaml("examples/ascat_szf.yaml",
     download_dir="/data/swaths",
     catalog_path="/data/catalog/ascat_raw.duckdb",
 ))
@@ -87,17 +90,40 @@ result = store.download(days=1)          # or start=, end=, specific_dates=
 print(result)   # downloaded=… skipped_present=… skipped_quarantined=… failed=…
 ```
 
+Or pass the product fields directly — they are **required**, there are no
+product defaults:
+
+```python
+store = EumdacStore(StoreConfig(
+    collection_id="EO:EUM:DAT:METOP:ASCSZF1B",
+    product_name="raw",
+    filename_glob="*.zip",
+    filename_pattern=r"ASCA_SZF_1B_(M\d{2})_(\d{14})Z_(\d{14})Z_.+\.zip$",
+    sat_group=1, start_group=2, end_group=3,
+    download_dir="/data/swaths",
+    catalog_path="/data/catalog/ascat_raw.duckdb",
+))
+```
+
 ## Configuration
 
-| Field | Default | Meaning |
-|-------|---------|---------|
-| `collection_id` | `EO:EUM:DAT:METOP:ASCSZF1B` | EUMDAC collection to search |
-| `download_dir` | `data/swaths` | Where zips land |
-| `catalog_path` | `data/catalog.duckdb` | ducat DuckDB catalog file |
-| `filename_glob` / `filename_pattern` | ASCAT SZF | ducat product wiring; retarget for other collections |
-| `max_workers` | 10 | Parallel downloads (hard-clamped to 10) |
-| `max_retries` | 3 | Retry budget per file |
-| `quarantine_cooloff_hours` | 2.0 | How long a quarantine sidecar suppresses refetch |
+| Field | Required | Default | Meaning |
+|-------|----------|---------|---------|
+| `collection_id` | **yes** | — | EUMDAC collection to search |
+| `product_name` | **yes** | — | ducat catalog table name for this product |
+| `filename_glob` | **yes** | — | Which files in `download_dir` the catalog globs |
+| `filename_pattern` | **yes** | — | Regex for ducat's `RegexExtractor` (sat/start/end groups) |
+| `sat_group` / `start_group` / `end_group` | **yes** | — | 1-based regex group indices |
+| `download_dir` | no | `data/swaths` | Where zips land |
+| `catalog_path` | no | `data/catalog.duckdb` | ducat DuckDB catalog file |
+| `max_workers` | no | 10 | Parallel downloads (hard-clamped to 10) |
+| `max_retries` | no | 3 | Retry budget per file |
+| `quarantine_cooloff_hours` | no | 2.0 | How long a quarantine sidecar suppresses refetch |
+
+The ASCAT SZF values formerly baked in as defaults now live in
+`examples/ascat_szf.yaml` — copy it for another product instead of inheriting
+ASCAT's wiring. Any second product must supply its own config file (or
+`EUMDAC_STORE_*` env vars); a missing field is a hard validation error.
 
 ## Tests
 

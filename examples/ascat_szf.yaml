@@ -1,0 +1,30 @@
+# eumdac-store product config — ASCAT SZF raw zips from the EUMETSAT Data Store.
+#
+# The product-defining fields below are REQUIRED (StoreConfig has no product
+# defaults). Point --config at this file, copy it for another collection, or
+# set the same values as EUMDAC_STORE_* env vars.
+
+# EUMDAC collection to search. Find ids in the EUMETSAT Data Store catalogue.
+collection_id: EO:EUM:DAT:METOP:ASCSZF1B
+
+# ducat product wiring:
+#   product_name      — ducat catalog table name for this product
+#   filename_glob     — which files in download_dir the catalog globs
+#   filename_pattern  — regex for ducat's RegexExtractor; matches
+#                       ducat.examples.ascat.RAW so a catalog synced by
+#                       either tool has identical columns
+#   sat_group / start_group / end_group — 1-based regex group indices the
+#                       extractor uses for (sat, start, end)
+product_name: raw
+filename_glob: '*.zip'
+filename_pattern: 'ASCA_SZF_1B_(M\d{2})_(\d{14})Z_(\d{14})Z_.+\.zip$'
+sat_group: 1
+start_group: 2
+end_group: 3
+
+# Optional fields (documented defaults):
+# download_dir: data/swaths
+# catalog_path: data/catalog.duckdb
+# max_workers: 10
+# max_retries: 3
+# quarantine_cooloff_hours: 2.0

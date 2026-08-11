@@ -23,7 +23,20 @@ import os
 from pathlib import Path
 from typing import Optional
 
+from pydantic import ValidationError
+
 from .config import StoreConfig
+
+
+def _validation_error_message(e: ValidationError) -> str:
+    missing = sorted({str(err["loc"][0]) for err in e.errors() if err["type"] == "missing"})
+    if missing:
+        hint = (
+            "supply them via --config <file> (e.g. examples/ascat_szf.yaml), "
+            "$EUMDAC_STORE_CONFIG, or EUMDAC_STORE_* env vars"
+        )
+        return f"missing required product field(s): {', '.join(missing)}; {hint}"
+    return f"invalid configuration: {e}"
 
 
 def _load_config(args: argparse.Namespace) -> StoreConfig:
@@ -32,7 +45,10 @@ def _load_config(args: argparse.Namespace) -> StoreConfig:
         "download_dir": Path(args.download_dir) if args.download_dir else None,
         "catalog_path": Path(args.catalog_path) if args.catalog_path else None,
     }
-    return StoreConfig.from_yaml(Path(yaml_path) if yaml_path else None, **overrides)
+    try:
+        return StoreConfig.from_yaml(Path(yaml_path) if yaml_path else None, **overrides)
+    except ValidationError as e:
+        raise SystemExit(f"config error: {_validation_error_message(e)}")
 
 
 def _parse_iso(s: Optional[str]) -> Optional[datetime.datetime]:

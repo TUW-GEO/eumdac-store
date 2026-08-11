@@ -3,7 +3,7 @@
 Public API::
 
     from eumdac_store import EumdacStore, StoreConfig
-    store = EumdacStore(StoreConfig(download_dir=..., catalog_path=...))
+    store = EumdacStore(StoreConfig.from_yaml("examples/ascat_szf.yaml"))
     result = store.download(days=1)              # or start=, end=, specific_dates=
 
 See the CLI (``eumdac-store download|list|sync|status``) for the same
