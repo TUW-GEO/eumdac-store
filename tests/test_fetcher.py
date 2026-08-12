@@ -1,5 +1,3 @@
-"""Search + download path: atomic publish, retry budget, quarantine, clamp."""
-
 from __future__ import annotations
 
 import datetime
@@ -10,7 +8,6 @@ import pytest
 import urllib3.exceptions
 
 from eumdac_store import fetcher as fetcher_mod
-from eumdac_store.config import MAX_PARALLEL_CONNECTIONS
 from eumdac_store.fetcher import CorruptDownloadError
 from eumdac_store.integrity import quarantine_path
 
@@ -19,18 +16,6 @@ from conftest import StubCollection, StubProduct, make_zip_bytes, name_for
 JAN_1 = datetime.datetime(2026, 1, 1, 2, 57, 0)
 JAN_2 = datetime.datetime(2026, 1, 2, 3, 15, 0)
 JAN_3 = datetime.datetime(2026, 1, 3, 1, 30, 0)
-
-
-class _NoSleepTime:
-    @staticmethod
-    def sleep(_seconds: float) -> None:
-        return None
-
-    @staticmethod
-    def time() -> float:
-        import time
-
-        return time.time()
 
 
 # --------------------------------------------------------------- search
@@ -51,7 +36,7 @@ def test_search_filters_to_requested_dates(fetcher):
     assert not any(JAN_2.strftime("%Y%m%d") in s for s in stamps)
 
 
-def test_search_days_path(fetcher):
+def test_search_days_returns_window_ending_now(fetcher):
     now = datetime.datetime.utcnow()
     recent = now - datetime.timedelta(hours=6)
     ancient = now - datetime.timedelta(days=10)
@@ -68,7 +53,7 @@ def test_search_requires_a_window(fetcher):
         fetcher.search()
 
 
-def test_search_start_end(fetcher):
+def test_search_uses_explicit_start_end_window(fetcher):
     fetcher.collection = StubCollection(
         [StubProduct(name_for(JAN_1), JAN_1), StubProduct(name_for(JAN_3), JAN_3)]
     )
@@ -85,7 +70,7 @@ def test_product_filename_appends_zip(fetcher):
 # --------------------------------------------------------------- download
 
 
-def test_fetch_single_product_atomic_success(fetcher):
+def test_fetch_single_product_publishes_validated_bytes_and_cleans_partial(fetcher):
     payload = make_zip_bytes(kib=4)
     pid = name_for(JAN_1)
     product = StubProduct(pid, JAN_1, payload=payload)
@@ -104,7 +89,7 @@ def test_fetch_single_product_size_failure_deletes_partial(fetcher):
     product = _BadStub(name_for(JAN_1), JAN_1, payload=make_zip_bytes(kib=4))
     with pytest.raises(CorruptDownloadError, match="size"):
         fetcher._fetch_single_product(product, str(product))
-    final = fetcher.config.download_dir / (str(product) + ".zip")
+    final = fetcher.config.product_dir / (str(product) + ".zip")
     assert not final.exists()
     assert not final.with_suffix(final.suffix + ".partial").exists()
 
@@ -112,7 +97,7 @@ def test_fetch_single_product_size_failure_deletes_partial(fetcher):
 def test_fetch_single_product_clears_quarantine_on_success(fetcher):
     pid = name_for(JAN_1)
     product = StubProduct(pid, JAN_1, payload=make_zip_bytes(kib=4))
-    final = fetcher.config.download_dir / (pid + ".zip")
+    final = fetcher.config.product_dir / (pid + ".zip")
     quarantine_path(final).write_text("{}")
     fetcher._fetch_single_product(product, pid)
     assert not quarantine_path(final).exists()
@@ -125,22 +110,19 @@ def test_retry_quarantines_after_persistent_corruption(fetcher, monkeypatch):
             return 999999
 
     product = _AlwaysCorrupt(name_for(JAN_1), JAN_1, payload=make_zip_bytes(kib=4))
-    monkeypatch.setattr(fetcher_mod, "time", _NoSleepTime, raising=False)
-    # fetcher imports time lazily inside the retry method; patch builtins too.
-    import time as _t
-
-    monkeypatch.setattr(_t, "sleep", lambda *_: None)
+    monkeypatch.setattr(fetcher_mod.time, "sleep", lambda *_: None)
 
     result = fetcher._fetch_single_product_with_retry(product, str(product), max_retries=3)
     assert result is None
-    sidecar = quarantine_path(fetcher.config.download_dir / (str(product) + ".zip"))
+    sidecar = quarantine_path(fetcher.config.product_dir / (str(product) + ".zip"))
     assert sidecar.exists()
     payload_json = json.loads(sidecar.read_text())
     assert payload_json["attempts"] == 3
+    assert payload_json["kind"] == "size"
     assert "size" in payload_json["reason"]
 
 
-def test_retry_recovers_from_protocol_error(fetcher, monkeypatch):
+def test_retry_recovers_from_urllib3_protocol_error_mid_stream(fetcher, monkeypatch):
     payload = make_zip_bytes(kib=4)
     attempts: list[int] = []
 
@@ -152,16 +134,14 @@ def test_retry_recovers_from_protocol_error(fetcher, monkeypatch):
             return io.BytesIO(self._payload)
 
     product = _Flaky(name_for(JAN_1), JAN_1, payload=payload)
-    import time as _t
-
-    monkeypatch.setattr(_t, "sleep", lambda *_: None)
+    monkeypatch.setattr(fetcher_mod.time, "sleep", lambda *_: None)
 
     result = fetcher._fetch_single_product_with_retry(product, str(product), max_retries=3)
     assert result is not None and result.exists()
     assert len(attempts) == 2
 
 
-def test_partial_cleaned_up_on_protocol_error(fetcher):
+def test_partial_deleted_on_urllib3_protocol_error_mid_stream(fetcher):
     class _BlowupStream:
         def __init__(self, payload: bytes):
             self._buf = io.BytesIO(payload)
@@ -186,7 +166,7 @@ def test_partial_cleaned_up_on_protocol_error(fetcher):
     product = _Blowup(name_for(JAN_1), JAN_1, payload=make_zip_bytes(kib=4))
     with pytest.raises(urllib3.exceptions.ProtocolError):
         fetcher._fetch_single_product(product, str(product))
-    final = fetcher.config.download_dir / (str(product) + ".zip")
+    final = fetcher.config.product_dir / (str(product) + ".zip")
     assert not final.exists()
     assert not final.with_suffix(final.suffix + ".partial").exists()
 
@@ -206,24 +186,24 @@ def _spy_executor(captured):
     return _spy_init
 
 
-def test_fetch_parallel_default_uses_ceiling(fetcher, monkeypatch):
+def test_fetch_parallel_defaults_to_eumdac_ceiling_of_10(fetcher, monkeypatch):
     captured: list = []
     monkeypatch.setattr("concurrent.futures.ThreadPoolExecutor.__init__", _spy_executor(captured))
-    fetcher._fetch_products_parallel([], [], max_retries=1, max_workers=None)
-    assert captured == [MAX_PARALLEL_CONNECTIONS]
+    fetcher.download_products([], max_retries=1, max_workers=None)
+    assert captured == [10]
 
 
-def test_fetch_parallel_clamps_above_ceiling(fetcher, monkeypatch, caplog):
+def test_fetch_parallel_clamps_32_down_to_eumdac_ceiling_of_10(fetcher, monkeypatch, caplog):
     captured: list = []
     monkeypatch.setattr("concurrent.futures.ThreadPoolExecutor.__init__", _spy_executor(captured))
     with caplog.at_level("WARNING", logger="eumdac_store.fetcher"):
-        fetcher._fetch_products_parallel([], [], max_retries=1, max_workers=32)
-    assert captured == [MAX_PARALLEL_CONNECTIONS]
+        fetcher.download_products([], max_retries=1, max_workers=32)
+    assert captured == [10]
     assert any("exceeds EUMDAC" in rec.message for rec in caplog.records)
 
 
-def test_fetch_parallel_honours_lower_request(fetcher, monkeypatch):
+def test_fetch_parallel_honours_request_below_ceiling(fetcher, monkeypatch):
     captured: list = []
     monkeypatch.setattr("concurrent.futures.ThreadPoolExecutor.__init__", _spy_executor(captured))
-    fetcher._fetch_products_parallel([], [], max_retries=1, max_workers=3)
+    fetcher.download_products([], max_retries=1, max_workers=3)
     assert captured == [3]

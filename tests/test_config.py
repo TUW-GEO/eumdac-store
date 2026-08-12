@@ -29,21 +29,40 @@ def test_missing_required_field_raises(field: str) -> None:
     assert field in str(excinfo.value)
 
 
-def test_all_required_fields_present_constructs() -> None:
-    StoreConfig(**ASCAT_SZF)
+def test_download_root_dir_is_required() -> None:
+    with pytest.raises(ValidationError, match="download_root_dir"):
+        StoreConfig(**ASCAT_SZF)
 
 
-def test_from_yaml_loads_example_config() -> None:
+def test_all_required_fields_present_constructs(tmp_path: Path) -> None:
+    StoreConfig(**ASCAT_SZF, download_root_dir=tmp_path)
+
+
+def test_product_dir_and_catalog_derived_from_download_root_dir(tmp_path: Path) -> None:
+    cfg = StoreConfig(**ASCAT_SZF, download_root_dir=tmp_path)
+    assert cfg.product_dir == tmp_path / ASCAT_SZF["product_name"]
+    assert cfg.catalog_path == tmp_path / "catalog.duckdb"
+
+
+@pytest.mark.parametrize("bad", ["ascat-raw", "ascat raw", "ascat.raw", "2raw", ""])
+def test_product_name_must_be_identifier(bad: str, tmp_path: Path) -> None:
+    kwargs = {**ASCAT_SZF, "product_name": bad, "download_root_dir": tmp_path}
+    with pytest.raises(ValidationError, match="product_name"):
+        StoreConfig(**kwargs)
+
+
+def test_from_yaml_loads_example_config(tmp_path: Path) -> None:
     example = Path(__file__).resolve().parents[1] / "examples" / "ascat_szf.yaml"
     assert example.exists()
-    cfg = StoreConfig.from_yaml(example)
+    cfg = StoreConfig.from_yaml(example, download_root_dir=tmp_path)
     for field, value in ASCAT_SZF.items():
         assert getattr(cfg, field) == value
+    assert cfg.download_root_dir == tmp_path
 
 
 def test_from_yaml_kwargs_override_file(tmp_path: Path) -> None:
     example = Path(__file__).resolve().parents[1] / "examples" / "ascat_szf.yaml"
-    cfg = StoreConfig.from_yaml(example, collection_id="EO:OTHER:COLL", download_dir=tmp_path / "x")
+    cfg = StoreConfig.from_yaml(example, collection_id="EO:OTHER:COLL", download_root_dir=tmp_path / "x")
     assert cfg.collection_id == "EO:OTHER:COLL"
-    assert cfg.download_dir == tmp_path / "x"
+    assert cfg.download_root_dir == tmp_path / "x"
     assert cfg.filename_pattern == ASCAT_SZF["filename_pattern"]

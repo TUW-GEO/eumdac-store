@@ -9,7 +9,7 @@ collection_id: EO:EUM:DAT:METOP:ASCSZF1B
 
 # ducat product wiring:
 #   product_name      — ducat catalog table name for this product
-#   filename_glob     — which files in download_dir the catalog globs
+#   filename_glob     — which files in <product_name>/ the catalog globs
 #   filename_pattern  — regex for ducat's RegexExtractor; matches
 #                       ducat.examples.ascat.RAW so a catalog synced by
 #                       either tool has identical columns
@@ -23,8 +23,9 @@ start_group: 2
 end_group: 3
 
 # Optional fields (documented defaults):
-# download_dir: data/swaths
-# catalog_path: data/catalog.duckdb
+# download_root_dir: <REQUIRED> — EUMDAC downloads root; <product_name>/ holds
+#                    the zips, catalog.duckdb indexes every product under it.
+# catalog_path is derived: <download_root_dir>/catalog.duckdb
 # max_workers: 10
 # max_retries: 3
 # quarantine_cooloff_hours: 2.0

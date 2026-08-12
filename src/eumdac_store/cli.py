@@ -1,19 +1,3 @@
-"""``eumdac-store`` command-line entry point.
-
-Subcommands:
-
-- ``download`` — search a window, skip what the ducat catalog already has,
-  download the rest (atomic + validated + retried), re-sync the catalog.
-- ``list``     — search a window and print product names; no download.
-- ``sync``     — re-sync the ducat catalog from disk (no EUMDAC calls).
-- ``status``   — ducat sync status + a count of quarantine sidecars.
-
-Config is resolved from (lowest → highest precedence): a YAML file
-(``--config`` or ``$EUMDAC_STORE_CONFIG``), ``EUMDAC_STORE_*`` env vars, then
-the per-flag overrides below. Credentials come from ``EUMDAC_KEY`` /
-``EUMDAC_SECRET`` in the environment / ``.env``.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -42,8 +26,7 @@ def _validation_error_message(e: ValidationError) -> str:
 def _load_config(args: argparse.Namespace) -> StoreConfig:
     yaml_path = args.config or os.environ.get("EUMDAC_STORE_CONFIG")
     overrides = {
-        "download_dir": Path(args.download_dir) if args.download_dir else None,
-        "catalog_path": Path(args.catalog_path) if args.catalog_path else None,
+        "download_root_dir": Path(args.download_root_dir) if args.download_root_dir else None,
     }
     try:
         return StoreConfig.from_yaml(Path(yaml_path) if yaml_path else None, **overrides)
@@ -56,7 +39,6 @@ def _parse_iso(s: Optional[str]) -> Optional[datetime.datetime]:
 
 
 def _window_kwargs(args: argparse.Namespace) -> dict:
-    """Turn --days / --start / --end into search/download kwargs."""
     if args.start or args.end:
         if not (args.start and args.end):
             raise SystemExit("--start and --end must be given together")
@@ -117,16 +99,14 @@ def _cmd_status(args: argparse.Namespace) -> None:
         for product, synced_at, row_count in rows:
             print(f"{product}: {row_count} rows, last synced {synced_at}")
 
-    # Quarantine sidecar count is a useful operator signal.
-    n_quarantine = len(list(config.download_dir.glob("*.quarantine")))
+    n_quarantine = len(list(config.product_dir.glob("*.quarantine")))
     if n_quarantine:
-        print(f"quarantine sidecars: {n_quarantine} in {config.download_dir}")
+        print(f"quarantine sidecars: {n_quarantine} in {config.product_dir}")
 
 
 def _add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--config", help="Path to a YAML config file (or $EUMDAC_STORE_CONFIG)")
-    p.add_argument("--download-dir", help="Where zips live (overrides config)")
-    p.add_argument("--catalog-path", help="ducat DuckDB file (overrides config)")
+    p.add_argument("--download-root-dir", help="EUMDAC downloads root (catalog.duckdb + <product_name>/ live here)")
 
 
 def _add_window(p: argparse.ArgumentParser) -> None:
@@ -140,11 +120,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         level=os.environ.get("EUMDAC_STORE_LOGLEVEL", "INFO"),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    parser = argparse.ArgumentParser(
-        prog="eumdac-store",
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
+    parser = argparse.ArgumentParser(prog="eumdac-store")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_dl = sub.add_parser("download", help="Download a window, skipping what we already have")

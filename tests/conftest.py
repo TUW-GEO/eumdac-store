@@ -1,10 +1,3 @@
-"""Shared fixtures — a fake eumdac product/collection so tests need no network.
-
-Mirrors the stub surface used by ascat-zarr-nrt's fetcher tests: ``str()``
-returns the product id; ``size`` is derived from the payload (KB, as eumdac
-reports); ``open()`` yields the raw bytes.
-"""
-
 from __future__ import annotations
 
 import datetime
@@ -65,10 +58,10 @@ class StubCollection:
 
 
 def make_zip_bytes(kib: int = 4) -> bytes:
-    """A valid zip padded up to a whole-KB boundary (deterministic size)."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("inner.bin", b"x" * (kib * 1024))
+        info = zipfile.ZipInfo("inner.bin", date_time=(1980, 1, 1, 0, 0, 0))
+        zf.writestr(info, b"x" * (kib * 1024))
     raw = buf.getvalue()
     pad = (1024 - len(raw) % 1024) % 1024
     return raw + b"\0" * pad
@@ -82,16 +75,14 @@ def name_for(dt: datetime.datetime, sat: str = "M01") -> str:
 @pytest.fixture
 def config(tmp_path) -> StoreConfig:
     return StoreConfig(
-        download_dir=tmp_path / "swaths",
-        catalog_path=tmp_path / "catalog.duckdb",
+        download_root_dir=tmp_path,
         **ASCAT_SZF,
     )
 
 
 @pytest.fixture
 def fetcher(config) -> EumdacFetcher:
-    """A fetcher with authentication skipped; tests set ``.collection``."""
     f = EumdacFetcher(config, authenticate=False)
     f.collection = StubCollection([])
-    config.download_dir.mkdir(parents=True, exist_ok=True)
+    config.product_dir.mkdir(parents=True, exist_ok=True)
     return f

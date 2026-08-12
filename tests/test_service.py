@@ -1,5 +1,3 @@
-"""End-to-end orchestration: download, skip-present via ducat, re-sync."""
-
 from __future__ import annotations
 
 import datetime
@@ -52,8 +50,8 @@ def test_second_download_skips_present(config, fetcher):
 def test_download_skips_actively_quarantined(config, fetcher):
     products = [StubProduct(name_for(JAN_1), JAN_1, payload=make_zip_bytes(kib=2))]
     store = _store(config, fetcher, products)
-    config.download_dir.mkdir(parents=True, exist_ok=True)
-    local = config.download_dir / (name_for(JAN_1) + ".zip")
+    config.product_dir.mkdir(parents=True, exist_ok=True)
+    local = config.product_dir / (name_for(JAN_1) + ".zip")
     write_quarantine(local, "size mismatch", attempts=3, cooloff_hours=2.0)
 
     result = store.download(specific_dates=[JAN_1])
@@ -66,19 +64,19 @@ def test_download_refetches_corrupt_present(config, fetcher):
     name = name_for(JAN_1) + ".zip"
     products = [StubProduct(name_for(JAN_1), JAN_1, payload=make_zip_bytes(kib=2))]
     store = _store(config, fetcher, products)
-    config.download_dir.mkdir(parents=True, exist_ok=True)
+    config.product_dir.mkdir(parents=True, exist_ok=True)
     # A file with the right name but garbage bytes: present in catalog, fails
     # validation → renamed aside and re-fetched.
-    (config.download_dir / name).write_bytes(b"not a zip")
+    (config.product_dir / name).write_bytes(b"not a zip")
 
     result = store.download(specific_dates=[JAN_1])
     assert name in {p.name for p in result.downloaded}
-    assert any(".corrupt." in p.name for p in config.download_dir.iterdir())
+    assert any(".corrupt." in p.name for p in config.product_dir.iterdir())
     # The re-fetched file is now a real zip.
-    assert (config.download_dir / name).read_bytes() == make_zip_bytes(kib=2)
+    assert (config.product_dir / name).read_bytes() == make_zip_bytes(kib=2)
 
 
-def test_download_empty_listing(config, fetcher):
+def test_download_empty_listing_syncs_catalog_and_returns_zero_rows(config, fetcher):
     store = _store(config, fetcher, [])
     result = store.download(specific_dates=[JAN_1])
     assert result.downloaded == []

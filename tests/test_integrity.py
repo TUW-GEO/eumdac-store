@@ -1,5 +1,3 @@
-"""Integrity validation + quarantine sidecar behaviour."""
-
 from __future__ import annotations
 
 import os
