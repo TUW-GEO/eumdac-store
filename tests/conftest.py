@@ -3,18 +3,17 @@ from __future__ import annotations
 import datetime
 import io
 import zipfile
+from pathlib import Path
 
 import pytest
+import yaml
 
 from eumdac_store.config import StoreConfig
 from eumdac_store.fetcher import EumdacFetcher
 
-ASCAT_SZF = {
-    "collection_id": "EO:EUM:DAT:METOP:ASCSZF1B",
-    "product_name": "raw",
-    "filename_glob": "*.zip",
-    "filename_pattern": r"ASCA_SZF_1B_(?P<sat>M\d{2})_(?P<start>\d{14})Z_(?P<end>\d{14})Z_.+\.zip$",
-}
+ASCAT_SZF = yaml.safe_load(
+    (Path(__file__).resolve().parents[1] / "examples" / "ascat_szf.yaml").read_text()
+)
 
 
 class StubProduct:
