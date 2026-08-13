@@ -16,6 +16,7 @@ def raw_product(config: StoreConfig) -> ProductConfig:
         glob=config.filename_glob,
         extractor=RegexExtractor(
             pattern=config.filename_pattern,
+            ts_format=config.filename_ts_format,
         ),
     )
 

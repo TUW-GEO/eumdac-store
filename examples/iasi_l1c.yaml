@@ -1,0 +1,19 @@
+# eumdac-store product config — IASI Level 1C all spectral samples (Metop).
+#
+# Polar: M0x satellite letter. The literal "xxx" is part of EUMETSAT's own
+# product id. start+end present.
+#
+# Real name (from the Data Store):
+#   IASI_xxx_1C_M01_20260811093254Z_20260811111454Z_N_O_20260811102422Z
+# downloaded as: <that>.zip
+
+collection_id: EO:EUM:DAT:METOP:IASIL1C-ALL
+product_name: iasi_l1c
+filename_glob: '*.zip'
+filename_pattern: 'IASI_xxx_1C_(?P<sat>M\d{2})_(?P<start>\d{14})Z_(?P<end>\d{14})Z_N_O_\d{14}Z\.zip$'
+
+# Optional fields:
+# download_root_dir: <REQUIRED> — EUMDAC downloads root
+# max_workers: 10
+# max_retries: 3
+# quarantine_cooloff_hours: 2.0

@@ -1,0 +1,21 @@
+# eumdac-store product config — MSG High Rate SEVIRI Level 1.5 image data.
+#
+# Geostationary: no M0x satellite letter; the platform is MSG3/MSG4 inside
+# the name. The filename carries a single timestamp (start of the 15-min
+# scene) with a nanosecond fraction — only the 14-digit part is captured,
+# and the end group is absent (ducat sets end_ts = start_ts).
+#
+# Real name (from the Data Store):
+#   MSG3-SEVI-MSG15-0100-NA-20260811095743.442000000Z-NA
+# downloaded as: <that>.zip
+
+collection_id: EO:EUM:DAT:MSG:HRSEVIRI
+product_name: hrsevir
+filename_glob: '*.zip'
+filename_pattern: '(?P<sat>MSG\d)-SEVI-MSG15-0100-NA-(?P<start>\d{14})\.\d{9}Z-NA\.zip$'
+
+# Optional fields:
+# download_root_dir: <REQUIRED> — EUMDAC downloads root
+# max_workers: 10
+# max_retries: 3
+# quarantine_cooloff_hours: 2.0
