@@ -20,7 +20,7 @@ SAMPLES = {
     "msg_hrsevir": (
         "MSG3-SEVI-MSG15-0100-NA-20260811095743.442000000Z-NA.zip",
         {"sat": "MSG3"},
-        ("2026-08-11 09:57:43", "2026-08-11 09:57:43"),
+        ("2026-08-11 09:57:43", None),
     ),
     "sentinel3_olci_l1b": (
         "S3A_OL_1_EFR____20260811T101042_20260811T101235_20260811T133722_0113_142_336_1260_MAR_O_NR_004.SEN3.zip",
@@ -40,7 +40,7 @@ SAMPLES = {
     "metop_nto": (
         "S-O3M_GOME_O3-NO2-NO2Tropo-HCHO_L2_20260811135657_001_METOPC_40270_DLR_04.zip",
         {"sat": "METOPC"},
-        ("2026-08-11 13:56:57", "2026-08-11 13:56:57"),
+        ("2026-08-11 13:56:57", None),
     ),
 }
 
@@ -70,5 +70,5 @@ def test_example_products_sync(tmp_path: Path, yaml_path: Path) -> None:
     assert row == (
         *expected_groups.values(),
         datetime.datetime.fromisoformat(expected_start),
-        datetime.datetime.fromisoformat(expected_end),
+        None if expected_end is None else datetime.datetime.fromisoformat(expected_end),
     ), row
