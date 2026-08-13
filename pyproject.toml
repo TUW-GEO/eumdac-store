@@ -1,6 +1,6 @@
 [project]
 name = "eumdac-store"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Robust EUMDAC downloader with integrity validation, quarantine, and a ducat-backed on-disk catalog"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -19,8 +19,15 @@ dependencies = [
 eumdac-store = "eumdac_store.cli:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.1.0"
+
+[tool.hatch.build.hooks.vcs]
+version-file = "src/eumdac_store/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eumdac_store"]
