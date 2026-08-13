@@ -10,9 +10,7 @@ collection_id: EO:EUM:DAT:METOP:ASCSZF1B
 # ducat product wiring:
 #   product_name      — ducat catalog table name for this product
 #   filename_glob     — which files in <product_name>/ the catalog globs
-#   filename_pattern  — regex for ducat's RegexExtractor; matches
-#                       ducat.examples.ascat.RAW so a catalog synced by
-#                       either tool has identical columns
+#   filename_pattern  — regex for ducat's RegexExtractor over filenames
 #   sat_group / start_group / end_group — 1-based regex group indices the
 #                       extractor uses for (sat, start, end)
 product_name: raw
