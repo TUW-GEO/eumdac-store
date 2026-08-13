@@ -16,11 +16,7 @@ def raw_product(config: StoreConfig) -> ProductConfig:
         glob=config.filename_glob,
         extractor=RegexExtractor(
             pattern=config.filename_pattern,
-            group_cols={"sat": config.sat_group},
-            start_group=config.start_group,
-            end_group=config.end_group,
         ),
-        group_cols=["sat"],
     )
 
 

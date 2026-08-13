@@ -19,9 +19,6 @@ class StoreConfig(BaseSettings):
     product_name: str
     filename_glob: str
     filename_pattern: str
-    sat_group: int
-    start_group: int
-    end_group: int
 
     max_workers: int = EUMDAC_PARALLEL_CONNECTION_CEILING
     max_retries: int = 3

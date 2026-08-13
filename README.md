@@ -70,8 +70,7 @@ Product fields are **required** (no defaults); pass them inline to `StoreConfig(
 | `collection_id` | **yes** | — | EUMDAC collection to search |
 | `product_name` | **yes** | — | ducat catalog table name (must be a valid identifier)
 | `filename_glob` | **yes** | — | Which files in `<product_name>/` the catalog globs |
-| `filename_pattern` | **yes** | — | Regex for ducat's `RegexExtractor` (sat/start/end groups) |
-| `sat_group` / `start_group` / `end_group` | **yes** | — | 1-based regex group indices |
+| `filename_pattern` | **yes** | — | Regex for ducat's `RegexExtractor`; `(?P<start>...)`/`(?P<end>...)` are the temporal bounds, other named groups become categorical columns |
 | `download_root_dir` | **yes** | — | EUMDAC data root: `catalog.duckdb` + `<product_name>/` per product live here |
 | `max_workers` | no | 10 | Parallel downloads (hard-clamped to 10) |
 | `max_retries` | no | 3 | Retry budget per file |

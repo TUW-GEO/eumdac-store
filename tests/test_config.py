@@ -14,9 +14,6 @@ REQUIRED_FIELDS = [
     "product_name",
     "filename_glob",
     "filename_pattern",
-    "sat_group",
-    "start_group",
-    "end_group",
 ]
 
 

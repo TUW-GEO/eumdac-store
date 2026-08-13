@@ -13,10 +13,7 @@ ASCAT_SZF = {
     "collection_id": "EO:EUM:DAT:METOP:ASCSZF1B",
     "product_name": "raw",
     "filename_glob": "*.zip",
-    "filename_pattern": r"ASCA_SZF_1B_(M\d{2})_(\d{14})Z_(\d{14})Z_.+\.zip$",
-    "sat_group": 1,
-    "start_group": 2,
-    "end_group": 3,
+    "filename_pattern": r"ASCA_SZF_1B_(?P<sat>M\d{2})_(?P<start>\d{14})Z_(?P<end>\d{14})Z_.+\.zip$",
 }
 
 

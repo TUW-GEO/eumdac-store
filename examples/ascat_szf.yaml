@@ -10,15 +10,12 @@ collection_id: EO:EUM:DAT:METOP:ASCSZF1B
 # ducat product wiring:
 #   product_name      — ducat catalog table name for this product
 #   filename_glob     — which files in <product_name>/ the catalog globs
-#   filename_pattern  — regex for ducat's RegexExtractor over filenames
-#   sat_group / start_group / end_group — 1-based regex group indices the
-#                       extractor uses for (sat, start, end)
+#   filename_pattern  — regex for ducat's RegexExtractor; named groups
+#                       (?P<start>...)/(?P<end>...) become the temporal
+#                       bounds, any other named group a categorical column
 product_name: raw
 filename_glob: '*.zip'
-filename_pattern: 'ASCA_SZF_1B_(M\d{2})_(\d{14})Z_(\d{14})Z_.+\.zip$'
-sat_group: 1
-start_group: 2
-end_group: 3
+filename_pattern: 'ASCA_SZF_1B_(?P<sat>M\d{2})_(?P<start>\d{14})Z_(?P<end>\d{14})Z_.+\.zip$'
 
 # Optional fields (documented defaults):
 # download_root_dir: <REQUIRED> — EUMDAC downloads root; <product_name>/ holds
