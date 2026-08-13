@@ -37,7 +37,7 @@ def test_search_filters_to_requested_dates(fetcher):
 
 
 def test_search_days_returns_window_ending_now(fetcher):
-    now = datetime.datetime.utcnow()
+    now = datetime.datetime.now(datetime.UTC)
     recent = now - datetime.timedelta(hours=6)
     ancient = now - datetime.timedelta(days=10)
     fetcher.collection = StubCollection(

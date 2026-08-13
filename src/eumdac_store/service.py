@@ -117,7 +117,7 @@ class EumdacStore:
     def _quarantine_corrupt_existing(
         self, path: Path, kind: Optional[CorruptKind], reason: Optional[str]
     ) -> None:
-        ts = datetime.datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+        ts = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
         corrupt_path = path.with_suffix(path.suffix + f".corrupt.{ts}")
         self.logger.warning(
             "Existing file %s failed validation (%s: %s); renaming to %s and re-fetching.",

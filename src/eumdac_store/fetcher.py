@@ -74,7 +74,7 @@ class EumdacFetcher:
             )
             return dt_start, dt_end
         if days is not None:
-            dt_end = datetime.datetime.utcnow()
+            dt_end = datetime.datetime.now(datetime.UTC)
             dt_start = dt_end - datetime.timedelta(days=days)
             return dt_start, dt_end
         raise ValueError("one of `days`, `specific_dates`, or `(start, end)` must be provided")

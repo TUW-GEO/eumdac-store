@@ -76,7 +76,7 @@ def write_quarantine(
         "kind": kind.value if kind else None,
         "reason": reason,
         "attempts": attempts,
-        "quarantined_at": datetime.datetime.utcnow().isoformat() + "Z",
+        "quarantined_at": datetime.datetime.now(datetime.UTC).isoformat() + "Z",
         "cooloff_hours": cooloff_hours,
         "note": (
             "EUMDAC source repeatedly returned a corrupt file. "
