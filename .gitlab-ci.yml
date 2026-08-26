@@ -33,6 +33,7 @@
 stages:
   - test
   - build
+  - deploy
 
 test:
   stage: test
