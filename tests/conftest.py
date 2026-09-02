@@ -45,7 +45,13 @@ class StubCollection:
     def __init__(self, products):
         self._products = list(products)
 
-    def search(self, dtstart: datetime.datetime, dtend: datetime.datetime):
+    def search(self, dtstart=None, dtend=None):
+        if dtstart is None and dtend is None:
+            return list(self._products)
+        if dtstart is None:
+            return [p for p in self._products if p.sensing_start < dtend]
+        if dtend is None:
+            return [p for p in self._products if dtstart <= p.sensing_end]
         return [
             p
             for p in self._products

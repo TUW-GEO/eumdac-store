@@ -40,9 +40,12 @@ def _parse_iso(s: Optional[str]) -> Optional[datetime.datetime]:
 
 def _window_kwargs(args: argparse.Namespace) -> dict:
     if args.start or args.end:
-        if not (args.start and args.end):
-            raise SystemExit("--start and --end must be given together")
-        return {"start": _parse_iso(args.start), "end": _parse_iso(args.end)}
+        kwargs = {}
+        if args.start:
+            kwargs["start"] = _parse_iso(args.start)
+        if args.end:
+            kwargs["end"] = _parse_iso(args.end)
+        return kwargs
     return {"days": args.days}
 
 
@@ -111,8 +114,8 @@ def _add_common(p: argparse.ArgumentParser) -> None:
 
 def _add_window(p: argparse.ArgumentParser) -> None:
     p.add_argument("--days", type=int, default=1, help="Window size in days ending now (default 1)")
-    p.add_argument("--start", help="ISO datetime window start (use with --end)")
-    p.add_argument("--end", help="ISO datetime window end (use with --start)")
+    p.add_argument("--start", help="ISO datetime window start; open-ended (everything since) if --end omitted")
+    p.add_argument("--end", help="ISO datetime window end; open-ended (everything up to) if --start omitted")
 
 
 def main(argv: Optional[list[str]] = None) -> None:

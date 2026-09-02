@@ -36,7 +36,39 @@ def test_search_filters_to_requested_dates(fetcher):
     assert not any(JAN_2.strftime("%Y%m%d") in s for s in stamps)
 
 
-def test_search_days_returns_window_ending_now(fetcher):
+
+
+def test_search_start_only_is_open_ended_up_to_now(fetcher):
+    aware = lambda dt: dt.replace(tzinfo=datetime.UTC)
+    fetcher.collection = StubCollection(
+        [
+            StubProduct(name_for(JAN_1), aware(JAN_1)),
+            StubProduct(name_for(JAN_2), aware(JAN_2)),
+            StubProduct(name_for(JAN_3), aware(JAN_3)),
+        ]
+    )
+    products = fetcher.search(start=aware(JAN_2))
+    stamps = [str(p) for p in products]
+    assert any(d.strftime("%Y%m%d") in s for d in (JAN_2, JAN_3) for s in stamps)
+    assert not any(JAN_1.strftime("%Y%m%d") in s for s in stamps)
+
+
+def test_search_end_only_returns_everything_before_it(fetcher):
+    aware = lambda dt: dt.replace(tzinfo=datetime.UTC)
+    fetcher.collection = StubCollection(
+        [
+            StubProduct(name_for(JAN_1), aware(JAN_1)),
+            StubProduct(name_for(JAN_2), aware(JAN_2)),
+            StubProduct(name_for(JAN_3), aware(JAN_3)),
+        ]
+    )
+    products = fetcher.search(end=aware(JAN_2))
+    stamps = [str(p) for p in products]
+    assert any(JAN_1.strftime("%Y%m%d") in s for s in stamps)
+    assert not any(d.strftime("%Y%m%d") in s for d in (JAN_2, JAN_3) for s in stamps)
+
+
+
     now = datetime.datetime.now(datetime.UTC)
     recent = now - datetime.timedelta(hours=6)
     ancient = now - datetime.timedelta(days=10)

@@ -78,8 +78,10 @@ class EumdacFetcher:
         specific_dates: Optional[List[datetime.datetime]] = None,
         start: Optional[datetime.datetime] = None,
         end: Optional[datetime.datetime] = None,
-    ) -> tuple[datetime.datetime, datetime.datetime]:
-        if start is not None and end is not None:
+    ) -> tuple[Optional[datetime.datetime], Optional[datetime.datetime]]:
+        if start is not None or end is not None:
+            if end is None:
+                end = datetime.datetime.now(datetime.UTC)
             return start, end
         if specific_dates:
             min_date = min(d.date() for d in specific_dates)
@@ -93,7 +95,7 @@ class EumdacFetcher:
             dt_end = datetime.datetime.now(datetime.UTC)
             dt_start = dt_end - datetime.timedelta(days=days)
             return dt_start, dt_end
-        raise ValueError("one of `days`, `specific_dates`, or `(start, end)` must be provided")
+        raise ValueError("one of `days`, `specific_dates`, `start`, or `end` must be provided")
 
     def search(
         self,
@@ -107,7 +109,12 @@ class EumdacFetcher:
             days=days, specific_dates=specific_dates, start=start, end=end
         )
         try:
-            products = list(self.collection.search(dtstart=dt_start, dtend=dt_end))
+            query: dict = {}
+            if dt_start is not None:
+                query["dtstart"] = dt_start
+            if dt_end is not None:
+                query["dtend"] = dt_end
+            products = list(self.collection.search(**query))
         except Exception as e:
             self.logger.error("search failed: %s", e)
             raise

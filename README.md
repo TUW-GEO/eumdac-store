@@ -37,6 +37,11 @@ eumdac-store download --config examples/ascat_szf.yaml --days 1 \
 eumdac-store download --config examples/ascat_szf.yaml \
   --start 2026-01-01T00:00 --end 2026-01-02T00:00 ...
 
+# Either bound is optional: --start alone fetches everything since then (up to
+# now); --end alone fetches everything up to it (open lower bound).
+# E.g. backfill the whole collection up to a date:
+eumdac-store download --config examples/ascat_szf.yaml --end 2026-01-01T00:00 ...
+
 # List without downloading:
 eumdac-store list --config examples/ascat_szf.yaml --days 1 ...
 
