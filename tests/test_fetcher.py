@@ -207,3 +207,34 @@ def test_fetch_parallel_honours_request_below_ceiling(fetcher, monkeypatch):
     monkeypatch.setattr("concurrent.futures.ThreadPoolExecutor.__init__", _spy_executor(captured))
     fetcher.download_products([], max_retries=1, max_workers=3)
     assert captured == [3]
+
+
+# ------------------------------------------------------------- credentials
+
+
+def test_credentials_from_credentials_json_in_xdg_config_dir(monkeypatch, tmp_path):
+    cred_file = tmp_path / "eumdac-store" / "credentials.json"
+    cred_file.parent.mkdir(parents=True)
+    cred_file.write_text(json.dumps({"consumer_key": "K", "consumer_secret": "S"}))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("EUMDAC_KEY", raising=False)
+    monkeypatch.delenv("EUMDAC_SECRET", raising=False)
+    assert fetcher_mod._load_credentials() == ("K", "S")
+
+
+def test_env_vars_win_over_credentials_json(monkeypatch, tmp_path):
+    cred_file = tmp_path / "eumdac-store" / "credentials.json"
+    cred_file.parent.mkdir(parents=True)
+    cred_file.write_text(json.dumps({"consumer_key": "FILE", "consumer_secret": "FILE"}))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setenv("EUMDAC_KEY", "ENV")
+    monkeypatch.setenv("EUMDAC_SECRET", "ENV")
+    assert fetcher_mod._load_credentials() == ("ENV", "ENV")
+
+
+def test_credentials_error_lists_credentials_json_location(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("EUMDAC_KEY", raising=False)
+    monkeypatch.delenv("EUMDAC_SECRET", raising=False)
+    with pytest.raises(ValueError, match="credentials.json"):
+        fetcher_mod._load_credentials()

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 import logging
 import os
 import shutil
@@ -14,6 +15,25 @@ import requests
 import urllib3.exceptions
 from dotenv import load_dotenv
 from eumdac.product import ProductError
+
+
+def _xdg_config_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def _load_credentials() -> tuple[str, str]:
+    consumer_key = os.environ.get("EUMDAC_KEY")
+    consumer_secret = os.environ.get("EUMDAC_SECRET")
+    if consumer_key and consumer_secret:
+        return consumer_key, consumer_secret
+    cred_file = _xdg_config_dir() / "eumdac-store" / "credentials.json"
+    if cred_file.is_file():
+        data = json.loads(cred_file.read_text())
+        return data["consumer_key"], data["consumer_secret"]
+    raise ValueError(
+        "set EUMDAC_KEY/EUMDAC_SECRET (env or .env) or put EUMETSAT-style "
+        f"credentials.json at {cred_file}"
+    )
 
 from .config import EUMDAC_PARALLEL_CONNECTION_CEILING, StoreConfig
 from .integrity import (
@@ -36,11 +56,7 @@ class EumdacFetcher:
         self.collection = None
 
         if authenticate:
-            consumer_key = os.environ.get("EUMDAC_KEY")
-            consumer_secret = os.environ.get("EUMDAC_SECRET")
-            if not consumer_key or not consumer_secret:
-                raise ValueError("EUMDAC_KEY and EUMDAC_SECRET must be set in the environment / .env")
-            self.credentials = (consumer_key, consumer_secret)
+            self.credentials = _load_credentials()
             self._authenticate()
 
     def _authenticate(self) -> None:

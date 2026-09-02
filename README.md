@@ -47,7 +47,7 @@ eumdac-store sync --config examples/ascat_szf.yaml ...
 eumdac-store status --config examples/ascat_szf.yaml ...
 ```
 
-Credentials: `EUMDAC_KEY` / `EUMDAC_SECRET` in the environment or `.env`. Config also via `$EUMDAC_STORE_CONFIG` or `EUMDAC_STORE_*` env vars; per-flag options win.
+Credentials: `EUMDAC_KEY` / `EUMDAC_SECRET` in the environment or `.env`, or EUMETSAT's own `credentials.json` (`{"consumer_key": …, "consumer_secret": …}`) placed at `$XDG_CONFIG_HOME/eumdac-store/credentials.json` (default `~/.config/eumdac-store/credentials.json`). Env vars win over the file. Config also via `$EUMDAC_STORE_CONFIG` or `EUMDAC_STORE_*` env vars; per-flag options win.
 
 ## Python API
 
