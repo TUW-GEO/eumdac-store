@@ -19,12 +19,12 @@ filename_pattern: 'ASCA_SZF_1B_(?P<sat>M\d{2})_(?P<start>\d{14})Z_(?P<end>\d{14}
 
 # Optional fields (documented defaults):
 # download_root_dir: <REQUIRED> — EUMDAC downloads root; <product_name>/ holds
-#                    the zips, catalog.duckdb indexes every product under it.
+#                    the zips.
 #                    Or a URL, e.g. s3://tuw-ascat-l1b/eumdac (needs eumdac-store[s3]).
 # storage_options: {}  — fsspec options for a URL root, e.g.
 #                    {profile: tuw-ascat-l1b, endpoint_url: https://objects.eodc.eu}
-# catalog_file: derived — <download_root_dir>/catalog.duckdb, or for a URL root
-#                    $XDG_CACHE_HOME/eumdac-store/<bucket>/<prefix>/catalog.duckdb
+# catalog_file: derived — $XDG_CACHE_HOME/eumdac-store/<root>/catalog.duckdb, a
+#                    local cache of the listing (rebuilt on every sync)
 # max_workers: 10
 # max_retries: 3
 # quarantine_cooloff_hours: 2.0

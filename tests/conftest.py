@@ -76,6 +76,11 @@ def name_for(dt: datetime.datetime, sat: str = "M01") -> str:
     return f"ASCA_SZF_1B_{sat}_{stamp}Z_{stamp}Z_N_O_{stamp}Z"
 
 
+@pytest.fixture(autouse=True)
+def _cache_in_tmp(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+
 @pytest.fixture(params=["local", "remote"])
 def config(request, tmp_path, monkeypatch) -> StoreConfig:
     """Every test that takes ``config`` runs on a local root and on an fsspec URL root.
@@ -86,7 +91,6 @@ def config(request, tmp_path, monkeypatch) -> StoreConfig:
     if request.param == "local":
         yield StoreConfig(download_root_dir=tmp_path, **ASCAT_SZF)
         return
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     root = f"memory://bucket/{uuid.uuid4().hex}"
     yield StoreConfig(download_root_dir=root, **ASCAT_SZF)
     fsspec.filesystem("memory").rm(root.removeprefix("memory://"), recursive=True)

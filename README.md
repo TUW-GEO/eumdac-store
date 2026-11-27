@@ -9,7 +9,7 @@ What it adds on top of plain `eumdac download`:
 - **Integrity validation** — each download checked against EUMDAC's size + ZIP magic before publishing. MD5 is skipped (EUMDAC publishes wrong MD5 metadata).
 - **Atomic publish** — partials are unlinked on failure, so a reader never sees half-files.
 - **Persistent-corruption quarantine** — a product that exhausts the retry budget gets a `.quarantine` sidecar (JSON `kind`: `missing` / `size` / `zip`) and is skipped until cooloff.
-- **Skip what we already have** — a [ducat](https://git.geo.tuwien.ac.at/rs/developments/ducat) catalog synced from disk decides presence, re-synced after each run.
+- **Skip what we already have** — a [ducat](https://git.geo.tuwien.ac.at/rs/developments/ducat) catalog synced from the store (a directory or a bucket) decides presence, re-synced after each run.
 
 ## Install
 
@@ -45,7 +45,7 @@ eumdac-store download --config examples/ascat_szf.yaml --end 2026-01-01T00:00 ..
 # List without downloading:
 eumdac-store list --config examples/ascat_szf.yaml --days 1 ...
 
-# Re-sync the catalog from disk (no EUMDAC calls):
+# Re-sync the catalog from the store (no EUMDAC calls):
 eumdac-store sync --config examples/ascat_szf.yaml ...
 
 # Sync status + quarantine sidecar count:
@@ -69,7 +69,7 @@ Credentials and endpoint come from the usual AWS sources (`AWS_PROFILE`, `AWS_SH
 What differs from a local root:
 
 - **Publish** — the zip is downloaded and validated on local disk (a temp dir), then uploaded in one PUT; an object is only visible once its upload completes, so readers never see a half file.
-- **Catalog** — the DuckDB file stays local: `catalog_file`, default `$XDG_CACHE_HOME/eumdac-store/<bucket>/<prefix>/catalog.duckdb`. ducat's `glob()` lists the bucket through the same fsspec filesystem (registered with DuckDB), so presence still comes from what is really stored.
+- **Catalog** — local, as for every root (see Configuration); ducat's `glob()` lists the bucket through the same fsspec filesystem (registered with DuckDB), so presence still comes from what is really stored.
 - **Quarantine** — sidecars are small objects next to the zips; their age is the object's LastModified (or the sidecar's own `quarantined_at`).
 - **Retention** — set a lifecycle rule on the bucket; eumdac-store never deletes.
 
@@ -95,16 +95,16 @@ Product fields are **required** (no defaults); pass them inline to `StoreConfig(
 | `product_name` | **yes** | — | ducat catalog table name (must be a valid identifier)
 | `filename_glob` | **yes** | — | Which files in `<product_name>/` the catalog globs |
 | `filename_pattern` | **yes** | — | Regex for ducat's `RegexExtractor`; `(?P<start>...)` is required, `(?P<end>...)` optional (absent → `end_ts` NULL), other named groups become categorical columns |
-| `download_root_dir` | **yes** | — | EUMDAC data root: `catalog.duckdb` + `<product_name>/` per product live here. A directory, or a URL such as `s3://bucket/prefix` (see Object storage) |
+| `download_root_dir` | **yes** | — | EUMDAC data root: `<product_name>/` per product lives here. A directory, or a URL such as `s3://bucket/prefix` (see Object storage) |
 | `storage_options` | no | `{}` | fsspec options for a URL root |
-| `catalog_file` | no | derived | Local DuckDB catalog path (see below) |
+| `catalog_file` | no | derived | DuckDB catalog path (see below) |
 | `max_workers` | no | 10 | Parallel downloads (hard-clamped to 10) |
 | `max_retries` | no | 3 | Retry budget per file |
 | `quarantine_cooloff_hours` | no | 2.0 | How long a quarantine sidecar suppresses refetch |
 
-`catalog_path` and `product_dir` are derived: `<download_root_dir>/catalog.duckdb` (unless `catalog_file` is set; for a URL root it defaults to the local cache) and `<download_root_dir>/<product_name>/`.
+`product_dir` is `<download_root_dir>/<product_name>/`. The catalog is a local cache of that listing, rebuilt from scratch on every sync, so it is kept out of the data: `catalog_path` is `catalog_file` if set, else `$XDG_CACHE_HOME/eumdac-store/<root>/catalog.duckdb` (`<root>` is the absolute directory without its leading `/`, or `bucket/prefix` for a URL). Losing it costs one sync. A catalog left at `<download_root_dir>/catalog.duckdb` by earlier versions is deleted after the first successful sync, so a mirror of the root never carries a stale one.
 
-Keep `download_root_dir` the same across configs so products share one catalog (one DuckDB file, one table per `product_name`) — split only to physically separate collections. Deriving the catalog from the root keeps the index and the zips from drifting apart.
+Products under one `download_root_dir` share one catalog (one DuckDB file, one table per `product_name`).
 
 Copy `examples/ascat_szf.yaml` for another product. A missing required field is a hard validation error.
 

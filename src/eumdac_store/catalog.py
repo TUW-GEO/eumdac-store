@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from ducat.catalog import open_catalog, sync_product
@@ -8,6 +9,8 @@ from ducat.registry import ProductConfig
 
 from .config import StoreConfig
 from .storage import is_remote
+
+logger = logging.getLogger("eumdac_store.catalog")
 
 
 def _open(config: StoreConfig):
@@ -36,9 +39,32 @@ def raw_product(config: StoreConfig) -> ProductConfig:
 def sync(config: StoreConfig) -> int:
     con = _open(config)
     try:
-        return sync_product(con, raw_product(config))
+        rows = sync_product(con, raw_product(config))
     finally:
         con.close()
+    _remove_root_catalog(config)
+    return rows
+
+
+def _remove_root_catalog(config: StoreConfig) -> None:
+    """Drop a stale <root>/catalog.duckdb once the cache catalog has synced.
+
+    Catalogs used to sit in the download root. They are rebuilt from the listing on
+    every sync, so the old file holds nothing the new one lacks; left in place it
+    would be mirrored with the zips and read as current.
+    """
+    old = config.root_catalog_path
+    if old is None or not old.exists():
+        return
+    if old.resolve() == config.catalog_path.resolve():
+        return
+    for p in (old, old.with_name(old.name + ".wal")):
+        try:
+            p.unlink(missing_ok=True)
+        except OSError as e:
+            logger.warning("Could not remove stale catalog %s: %s", p, e)
+            return
+    logger.info("Removed stale root catalog %s (now %s)", old, config.catalog_path)
 
 
 def present_filenames(config: StoreConfig, *, resync: bool = True) -> set[str]:

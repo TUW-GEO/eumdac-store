@@ -43,3 +43,30 @@ def test_present_filenames_ignores_sidecars(config):
 def test_present_filenames_empty_dir(config):
     config.product_dir.mkdir(parents=True, exist_ok=True)
     assert catalog.present_filenames(config) == set()
+
+
+def test_sync_removes_stale_root_catalog(tmp_path):
+    from eumdac_store.config import StoreConfig
+    from conftest import ASCAT_SZF
+
+    cfg = StoreConfig(download_root_dir=tmp_path / "root", **ASCAT_SZF)
+    cfg.product_dir.mkdir(parents=True)
+    old = tmp_path / "root" / "catalog.duckdb"
+    old.write_bytes(b"stale")
+    (tmp_path / "root" / "catalog.duckdb.wal").write_bytes(b"stale")
+
+    catalog.sync(cfg)
+
+    assert not old.exists() and not (tmp_path / "root" / "catalog.duckdb.wal").exists()
+    assert cfg.catalog_path.exists()
+
+
+def test_sync_keeps_root_catalog_when_it_is_the_configured_one(tmp_path):
+    from eumdac_store.config import StoreConfig
+    from conftest import ASCAT_SZF
+
+    root = tmp_path / "root"
+    cfg = StoreConfig(download_root_dir=root, catalog_file=root / "catalog.duckdb", **ASCAT_SZF)
+    cfg.product_dir.mkdir(parents=True)
+    catalog.sync(cfg)
+    assert (root / "catalog.duckdb").exists()

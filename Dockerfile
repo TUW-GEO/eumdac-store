@@ -40,8 +40,9 @@ RUN uv sync --no-dev --no-editable
 
 ENV PATH="/opt/venv/bin:$PATH"
 
-# Non-root runtime user. The download dir + catalog are bind-mounted at run
-# time (see ascat-zarr-nrt docker-compose.yml) and owned by the host UID.
+# Non-root runtime user. The download dir (or bucket) is supplied at run time
+# (see ascat-zarr-nrt docker-compose.yml). The catalog lives in ~/.cache and is
+# rebuilt by the first sync of each run; mount it to keep it between runs.
 RUN useradd -m -u 1000 esm
 USER esm
 

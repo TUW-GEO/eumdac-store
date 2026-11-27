@@ -23,8 +23,8 @@ class StoreConfig(BaseSettings):
     # fsspec options for a URL root, e.g. {profile: ..., endpoint_url: ...}; s3fs
     # also reads AWS_PROFILE / AWS_ENDPOINT_URL / AWS_* keys from the environment.
     storage_options: dict[str, Any] = {}
-    # The DuckDB catalog is always a local file. Default: <download_root_dir>/catalog.duckdb
-    # for a local root, $XDG_CACHE_HOME/eumdac-store/<bucket>/<prefix>/catalog.duckdb for a URL.
+    # The DuckDB catalog is a local cache of the root's listing, rebuilt on every sync.
+    # Default: $XDG_CACHE_HOME/eumdac-store/<root without scheme or leading />/catalog.duckdb.
     catalog_file: Optional[Path] = None
     product_name: str
     filename_glob: str
@@ -60,11 +60,19 @@ class StoreConfig(BaseSettings):
     def catalog_path(self) -> Path:
         if self.catalog_file is not None:
             return Path(self.catalog_file)
-        if not self.is_remote:
-            return Path(self.download_root_dir) / "catalog.duckdb"
         cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-        _, _, rest = str(self.download_root_dir).partition("://")
-        return cache / "eumdac-store" / rest / "catalog.duckdb"
+        if self.is_remote:
+            _, _, key = str(self.download_root_dir).partition("://")
+        else:
+            key = str(Path(self.download_root_dir).resolve()).lstrip("/")
+        return cache / "eumdac-store" / key / "catalog.duckdb"
+
+    @property
+    def root_catalog_path(self) -> Optional[Path]:
+        """Where catalogs lived before they moved to the cache: <root>/catalog.duckdb."""
+        if self.is_remote:
+            return None
+        return Path(self.download_root_dir) / "catalog.duckdb"
 
     @model_validator(mode="after")
     def _validate_product_name(self) -> "StoreConfig":

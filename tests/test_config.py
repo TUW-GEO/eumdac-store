@@ -38,7 +38,21 @@ def test_all_required_fields_present_constructs(tmp_path: Path) -> None:
 def test_product_dir_and_catalog_derived_from_download_root_dir(tmp_path: Path) -> None:
     cfg = StoreConfig(**ASCAT_SZF, download_root_dir=tmp_path)
     assert cfg.product_dir == tmp_path / ASCAT_SZF["product_name"]
-    assert cfg.catalog_path == tmp_path / "catalog.duckdb"
+    assert cfg.catalog_path == (
+        tmp_path / "cache" / "eumdac-store" / str(tmp_path.resolve()).lstrip("/") / "catalog.duckdb"
+    )
+
+
+def test_catalog_for_url_root_is_keyed_by_bucket_and_prefix(tmp_path: Path) -> None:
+    cfg = StoreConfig(**ASCAT_SZF, download_root_dir="s3://bkt/some/prefix/")
+    assert cfg.download_root_dir == "s3://bkt/some/prefix"
+    assert cfg.catalog_path == tmp_path / "cache" / "eumdac-store" / "bkt/some/prefix" / "catalog.duckdb"
+    assert cfg.root_catalog_path is None
+
+
+def test_catalog_file_overrides_default(tmp_path: Path) -> None:
+    cfg = StoreConfig(**ASCAT_SZF, download_root_dir=tmp_path, catalog_file=tmp_path / "c.duckdb")
+    assert cfg.catalog_path == tmp_path / "c.duckdb"
 
 
 @pytest.mark.parametrize("bad", ["ascat-raw", "ascat raw", "ascat.raw", "2raw", ""])
