@@ -47,7 +47,7 @@ from airflow.sdk import DAG, Asset
 RUNNER = os.environ.get("EUMDAC_FETCH_RUNNER", "docker")
 #: the eumdac-store release this DAG is written for; bump it with the DAG (a release tag
 #: vX.Y.Z builds the image eumdac-store:vX.Y.Z). EUMDAC_FETCH_IMAGE overrides the whole name.
-RELEASE = "v0.3.0"
+RELEASE = "v0.3.1"
 IMAGE = os.environ.get(
     "EUMDAC_FETCH_IMAGE", f"registry.git.geo.tuwien.ac.at/rs/developments/eumdac-store:{RELEASE}"
 )

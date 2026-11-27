@@ -36,6 +36,9 @@ COPY src ./src
 # tuwgeo source pin is honored; `uv pip install` would ignore it.
 ARG UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token
 ARG UV_INDEX_TUWGEO_PASSWORD
+# No .git in the build context: CI passes the release version for hatch-vcs
+# (unset, a local build reports 0.0.0).
+ARG SETUPTOOLS_SCM_PRETEND_VERSION
 RUN uv sync --no-dev --no-editable --extra s3
 
 ENV PATH="/opt/venv/bin:$PATH" \

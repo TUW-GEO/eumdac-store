@@ -71,10 +71,18 @@ build-image:
     - |
       set -e
       TAGS=(-t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG")
+      VERSION_ARGS=()
       if [ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]; then
         TAGS+=(-t "$CI_REGISTRY_IMAGE:latest")
       fi
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        # a release image carries the git tag as is (v0.3.1; the ref slug is v0-3-1), and
+        # the build has no .git, so hand hatch-vcs the version
+        TAGS+=(-t "$CI_REGISTRY_IMAGE:$CI_COMMIT_TAG")
+        VERSION_ARGS=(--build-arg "SETUPTOOLS_SCM_PRETEND_VERSION=${CI_COMMIT_TAG#v}")
+      fi
       buildah build --format=docker \
+        "${VERSION_ARGS[@]}" \
         --build-arg UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token \
         --build-arg UV_INDEX_TUWGEO_PASSWORD="${PYPI_TOKEN:-$CI_JOB_TOKEN}" \
         "${TAGS[@]}" .
@@ -83,6 +91,9 @@ build-image:
     - |
       if [ "$CI_COMMIT_REF_NAME" = "$CI_DEFAULT_BRANCH" ]; then
         buildah push --retry 5 "$CI_REGISTRY_IMAGE:latest"
+      fi
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        buildah push --retry 5 "$CI_REGISTRY_IMAGE:$CI_COMMIT_TAG"
       fi
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
