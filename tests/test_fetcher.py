@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Copyright (c) 2026 TU Wien
+# SPDX-FileContributor: For a full list of authors, see the AUTHORS file.
+
 from __future__ import annotations
 
 import datetime
@@ -270,3 +274,19 @@ def test_credentials_error_lists_credentials_json_location(monkeypatch, tmp_path
     monkeypatch.delenv("EUMDAC_SECRET", raising=False)
     with pytest.raises(ValueError, match="credentials.json"):
         fetcher_mod._load_credentials()
+
+
+def test_eumdac_config_ignores_our_own_variables(monkeypatch, caplog):
+    from eumdac import config as eumdac_config
+
+    monkeypatch.setenv("EUMDAC_KEY", "k")
+    monkeypatch.setenv("EUMDAC_SECRET", "s")
+    monkeypatch.setenv("EUMDAC_STORE_PRODUCT_NAME", "szf")
+    monkeypatch.setenv("EUMDAC_FETCH_VENV_DIR", "/tmp/x")
+    monkeypatch.setenv("EUMDAC_DOWNLOAD_APP_MAX_CHUNK_DOWNLOAD_ATTEMPTS", "7")
+    monkeypatch.setattr(eumdac_config, "_config_instance", None)
+    with caplog.at_level("WARNING"):
+        fetcher_mod._eumdac_config_without_ours()
+        value = eumdac_config.config["download_app_max_chunk_download_attempts"]
+    assert "no matching config key" not in caplog.text
+    assert value == "7"  # eumdac's own variables still apply

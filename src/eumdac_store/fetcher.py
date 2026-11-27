@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Copyright (c) 2026 TU Wien
+# SPDX-FileContributor: For a full list of authors, see the AUTHORS file.
+
 from __future__ import annotations
 
 import datetime
@@ -16,6 +20,32 @@ import requests
 import urllib3.exceptions
 from dotenv import load_dotenv
 from eumdac.product import ProductError
+
+
+#: our own EUMDAC_* variables, which are not eumdac's settings
+_OWN_ENV = ("EUMDAC_KEY", "EUMDAC_SECRET")
+_OWN_ENV_PREFIXES = ("EUMDAC_STORE_", "EUMDAC_FETCH_")
+
+
+def _eumdac_config_without_ours() -> None:
+    """Build eumdac's shared config from the environment minus our own variables.
+
+    eumdac 4 reads every ``EUMDAC_*`` variable as a setting and warns "no matching config
+    key" for each one it doesn't know, which is all of ours (credentials, ``EUMDAC_STORE_*``
+    config, the fetch DAG's ``EUMDAC_FETCH_*``). Its own variables still apply.
+    """
+    try:
+        from eumdac import config as eumdac_config
+    except ImportError:  # pragma: no cover - an eumdac without the shared config
+        return
+    if not hasattr(eumdac_config, "_config_instance"):  # pragma: no cover
+        return
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in _OWN_ENV and not name.startswith(_OWN_ENV_PREFIXES)
+    }
+    eumdac_config._config_instance = eumdac_config.Config(env=env)
 
 
 def _xdg_config_dir() -> Path:
@@ -62,6 +92,7 @@ class EumdacFetcher:
             self._authenticate()
 
     def _authenticate(self) -> None:
+        _eumdac_config_without_ours()
         try:
             self.token = eumdac.AccessToken(self.credentials)
             self.datastore = eumdac.DataStore(self.token)
