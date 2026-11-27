@@ -81,3 +81,4 @@ def test_download_empty_listing_syncs_catalog_and_returns_zero_rows(config, fetc
     result = store.download(specific_dates=[JAN_1])
     assert result.downloaded == []
     assert result.catalog_rows == 0
+

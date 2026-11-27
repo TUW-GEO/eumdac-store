@@ -1,5 +1,5 @@
-"""eumdac-store mirrors: one DAG per mirror config, each keeping a rolling archive of one
-EUMDAC collection in a directory or bucket, for whatever pipelines read it.
+"""eumdac-store fetch DAGs: one per fetch config, each keeping the rolling archive of one
+EUMDAC collection (a directory or bucket) filled, for whatever pipelines read it.
 
     download (outlet: the product's Asset) -> gaps
 
@@ -9,22 +9,23 @@ EUMDAC collection in a directory or bucket, for whatever pipelines read it.
   satellite) that begin in ``[end - lookback, end - settle)``. A gap fails the task — a
   health signal only: nothing runs after it and it holds nothing up.
 - Retention is not the DAG's job: a lifecycle rule on the bucket (or a cleanup of the
-  directory) ages files out.
+  directory) ages files out of the archive.
 
-Consumers know nothing about this DAG: they read the store, and may schedule on the
-Asset (its URI is the product's prefix) when they run in the same Airflow.
+Consumers know nothing about this DAG: they read the archive and stage what they need, and
+may schedule on the Asset (its URI is the product's prefix) when they run in the same
+Airflow.
 
-Mirror configs: ``*.yaml`` in ``EUMDAC_MIRROR_CONFIG_DIR`` (default ``../mirrors`` next to
-this folder). Each is an eumdac-store config plus a ``mirror:`` block (see
-``mirrors/ascat_szf.yaml``); the store fields reach the container as ``EUMDAC_STORE_*``
-environment variables, so the image needs no config file mounted.
+Fetch configs: ``*.yaml`` in ``EUMDAC_FETCH_CONFIG_DIR`` (default ``../fetch`` next to this
+folder). Each is an eumdac-store config plus a ``fetch:`` block (see ``fetch/ascat_szf.yaml``);
+the store fields reach the container as ``EUMDAC_STORE_*`` environment variables, so the
+image needs no config file mounted.
 
-Runner (``EUMDAC_MIRROR_RUNNER``):
+Runner (``EUMDAC_FETCH_RUNNER``):
 
-- ``docker`` (default; radar01): ``docker run --rm`` of ``EUMDAC_MIRROR_IMAGE`` with
-  ``EUMDAC_MIRROR_DOCKER_ARGS`` (credentials: an ``--env-file``, mounted AWS files, ...).
-- ``kubernetes`` (EODC): a pod per task; credentials from the Secret named by the mirror's
-  ``secret`` (default ``eumdac-mirror``), all of its keys as environment variables
+- ``docker`` (default; radar01): ``docker run --rm`` of ``EUMDAC_FETCH_IMAGE`` with
+  ``EUMDAC_FETCH_DOCKER_ARGS`` (credentials: an ``--env-file``, mounted AWS files, ...).
+- ``kubernetes`` (EODC): a pod per task; credentials from the Secret named by the config's
+  ``secret`` (default ``eumdac-fetch``), all of its keys as environment variables
   (``EUMDAC_KEY``/``EUMDAC_SECRET``, ``AWS_ACCESS_KEY_ID``/``AWS_SECRET_ACCESS_KEY``).
 
 Imports only Airflow, PyYAML and the standard library (eumdac-store runs in the image).
@@ -41,22 +42,22 @@ from pathlib import Path
 import yaml
 from airflow.sdk import DAG, Asset
 
-RUNNER = os.environ.get("EUMDAC_MIRROR_RUNNER", "docker")
+RUNNER = os.environ.get("EUMDAC_FETCH_RUNNER", "docker")
 IMAGE = os.environ.get(
-    "EUMDAC_MIRROR_IMAGE", "registry.git.geo.tuwien.ac.at/rs/developments/eumdac-store:latest"
+    "EUMDAC_FETCH_IMAGE", "registry.git.geo.tuwien.ac.at/rs/developments/eumdac-store:latest"
 )
 CONFIG_DIR = Path(
-    os.environ.get("EUMDAC_MIRROR_CONFIG_DIR", Path(__file__).resolve().parent.parent / "mirrors")
+    os.environ.get("EUMDAC_FETCH_CONFIG_DIR", Path(__file__).resolve().parent.parent / "fetch")
 )
-DOCKER_ARGS = os.environ.get("EUMDAC_MIRROR_DOCKER_ARGS", "")
+DOCKER_ARGS = os.environ.get("EUMDAC_FETCH_DOCKER_ARGS", "")
 
-#: the mirror block's keys and defaults
-MIRROR_DEFAULTS = {
+#: the fetch block's keys and defaults
+FETCH_DEFAULTS = {
     "schedule": "0 * * * *",
     "start_date": None,  # required
     "lookback_hours": 24,
     "settle_hours": 6,
-    "secret": "eumdac-mirror",
+    "secret": "eumdac-fetch",
     "cpu": "1",
     "memory": "2Gi",
     # downloads are staged on local disk before upload (up to 10 in parallel)
@@ -77,6 +78,7 @@ def store_env(store: dict) -> dict[str, str]:
 
 
 def product_uri(store: dict) -> str:
+    """The product's prefix, as eumdac-store's StoreConfig.product_dir."""
     return f"{str(store['download_root_dir']).rstrip('/')}/{store['product_name']}"
 
 
@@ -88,10 +90,10 @@ def _utc(value) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-def _task(task_id: str, name: str, args: list[str], env: dict, mirror: dict, **kwargs):
+def _task(task_id: str, name: str, args: list[str], env: dict, fetch: dict, **kwargs):
     common = dict(
         task_id=task_id,
-        execution_timeout=timedelta(minutes=mirror["timeout_minutes"]),
+        execution_timeout=timedelta(minutes=fetch["timeout_minutes"]),
         **kwargs,
     )
     if RUNNER == "kubernetes":
@@ -104,15 +106,15 @@ def _task(task_id: str, name: str, args: list[str], env: dict, mirror: dict, **k
             arguments=args,
             env_vars=env,
             env_from=[
-                k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=mirror["secret"]))
+                k8s.V1EnvFromSource(secret_ref=k8s.V1SecretEnvSource(name=fetch["secret"]))
             ],
             container_resources=k8s.V1ResourceRequirements(
                 requests={
-                    "cpu": mirror["cpu"],
-                    "memory": mirror["memory"],
-                    "ephemeral-storage": mirror["ephemeral_storage"],
+                    "cpu": fetch["cpu"],
+                    "memory": fetch["memory"],
+                    "ephemeral-storage": fetch["ephemeral_storage"],
                 },
-                limits={"memory": mirror["memory"], "ephemeral-storage": mirror["ephemeral_storage"]},
+                limits={"memory": fetch["memory"], "ephemeral-storage": fetch["ephemeral_storage"]},
             ),
             get_logs=True,
             on_finish_action="delete_succeeded_pod",
@@ -131,36 +133,36 @@ def _task(task_id: str, name: str, args: list[str], env: dict, mirror: dict, **k
     )
 
 
-def build_mirror(path: Path) -> DAG:
+def build_fetch(path: Path) -> DAG:
     spec = yaml.safe_load(path.read_text()) or {}
-    mirror = {**MIRROR_DEFAULTS, **(spec.pop("mirror", None) or {})}
+    fetch = {**FETCH_DEFAULTS, **(spec.pop("fetch", None) or {})}
     store = spec
     name = path.stem
-    if mirror["start_date"] is None:
-        raise ValueError(f"{path}: mirror.start_date is required")
+    if fetch["start_date"] is None:
+        raise ValueError(f"{path}: fetch.start_date is required")
     env = store_env(store)
     uri = product_uri(store)
     end = "{{ data_interval_end.isoformat() }}"
-    since = f"{{{{ (data_interval_end - macros.timedelta(hours={mirror['lookback_hours']})).isoformat() }}}}"
-    settled = f"{{{{ (data_interval_end - macros.timedelta(hours={mirror['settle_hours']})).isoformat() }}}}"
+    since = f"{{{{ (data_interval_end - macros.timedelta(hours={fetch['lookback_hours']})).isoformat() }}}}"
+    settled = f"{{{{ (data_interval_end - macros.timedelta(hours={fetch['settle_hours']})).isoformat() }}}}"
 
     with DAG(
-        dag_id=f"eumdac_mirror_{name}",
-        description=f"eumdac-store mirror of {store.get('collection_id')} into {uri}",
-        schedule=mirror["schedule"],
-        start_date=_utc(mirror["start_date"]),
+        dag_id=f"eumdac_fetch_{name}",
+        description=f"eumdac-store fetch of {store.get('collection_id')} into {uri}",
+        schedule=fetch["schedule"],
+        start_date=_utc(fetch["start_date"]),
         catchup=False,
         max_active_runs=1,
-        tags=["eumdac", "mirror"],
+        tags=["eumdac", "fetch", "archive"],
         doc_md=__doc__,
     ) as dag:
         download = _task(
-            "download", name, ["download", "--start", since, "--end", end], env, mirror,
+            "download", name, ["download", "--start", since, "--end", end], env, fetch,
             retries=2, retry_delay=timedelta(minutes=5), retry_exponential_backoff=True,
             outlets=[Asset(uri)],
         )
         gaps = _task(
-            "gaps", name, ["gaps", "--start", since, "--end", settled], env, mirror,
+            "gaps", name, ["gaps", "--start", since, "--end", settled], env, fetch,
             retries=0,
             # a partly failed download still leaves a store worth checking
             trigger_rule="all_done",
@@ -170,4 +172,4 @@ def build_mirror(path: Path) -> DAG:
 
 
 for _path in sorted(CONFIG_DIR.glob("*.yaml")):
-    globals()[f"eumdac_mirror_{_path.stem}"] = build_mirror(_path)
+    globals()[f"eumdac_fetch_{_path.stem}"] = build_fetch(_path)

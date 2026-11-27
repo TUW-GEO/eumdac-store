@@ -31,7 +31,7 @@ def _open(config: StoreConfig):
 def raw_product(config: StoreConfig) -> ProductConfig:
     return ProductConfig(
         name=config.product_name,
-        base_dir=str(config.product_dir),
+        base_dir=str(config.product_dir).rstrip("/") or "/",
         glob=config.filename_glob,
         extractor=RegexExtractor(
             pattern=config.filename_pattern,
@@ -55,7 +55,7 @@ def _remove_root_catalog(config: StoreConfig) -> None:
 
     Catalogs used to sit in the download root. They are rebuilt from the listing on
     every sync, so the old file holds nothing the new one lacks; left in place it
-    would be mirrored with the zips and read as current.
+    would be copied with the zips and read as current.
     """
     old = config.root_catalog_path
     if old is None or not old.exists():

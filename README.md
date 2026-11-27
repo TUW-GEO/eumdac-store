@@ -81,18 +81,18 @@ eumdac-store gaps --config examples/ascat_szf.yaml --days 2   # exit 4 if any
 
 Lists the store and reports breaks in each group's time chain (groups: the pattern's named groups other than `start`/`end`, e.g. `sat`; or `gap_group_cols`). Consecutive files chain when the next starts `gap_min_seconds`..`gap_max_seconds` after the last one ends (defaults 0..1 s, as SZF). `--start`/`--end` keep the gaps that begin in that window.
 
-## Airflow: rolling mirrors
+## Airflow: fetch DAGs for rolling archives
 
-`airflow/dags/eumdac_mirror.py` builds one DAG per config in `airflow/mirrors/*.yaml` (`eumdac_mirror_<name>`): `download` of the trailing `lookback_hours` (late files land; stored ones are skipped), then `gaps` over `[end - lookback, end - settle)`, which fails visibly on a gap and holds nothing up. Retention is a lifecycle rule on the bucket.
+`airflow/dags/eumdac_fetch.py` builds one DAG per config in `airflow/fetch/*.yaml` (`eumdac_fetch_<name>`): `download` of the trailing `lookback_hours` (late files land; stored ones are skipped), then `gaps` over `[end - lookback, end - settle)`, which fails visibly on a gap and holds nothing up. Retention is a lifecycle rule on the bucket, which makes it a rolling archive.
 
-A mirror config is an eumdac-store config plus a `mirror:` block (schedule, start_date, lookback/settle hours, the Kubernetes Secret, pod resources); see `airflow/mirrors/ascat_szf.yaml`. The DAG passes the store fields to the container as `EUMDAC_STORE_*` variables, so no config file is mounted. Add a project by adding a file.
+A fetch config is an eumdac-store config plus a `fetch:` block (schedule, start_date, lookback/settle hours, the Kubernetes Secret, pod resources); see `airflow/fetch/ascat_szf.yaml`. The DAG passes the store fields to the container as `EUMDAC_STORE_*` variables, so no config file is mounted. Add a project by adding a file.
 
-Consumers don't know about the mirror: they read the store and copy what they need. In the same Airflow they can schedule on the `download` task's Asset, whose URI is the product prefix (e.g. `s3://tuw-ascat-l1b/eumdac/raw`).
+Consumers don't know about the fetch DAG: they read the archive and stage what they need. In the same Airflow they can schedule on the `download` task's Asset, whose URI is the product prefix (e.g. `s3://tuw-ascat-l1b/szf`).
 
-Runner, `EUMDAC_MIRROR_RUNNER`:
+Runner, `EUMDAC_FETCH_RUNNER`:
 
-- `docker` (default): `docker run --rm $EUMDAC_MIRROR_IMAGE` with `$EUMDAC_MIRROR_DOCKER_ARGS` for credentials (an `--env-file` with `EUMDAC_KEY`/`EUMDAC_SECRET`, AWS files or keys).
-- `kubernetes`: a pod per task from `$EUMDAC_MIRROR_IMAGE`, every key of the mirror's Secret as environment (`EUMDAC_KEY`, `EUMDAC_SECRET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
+- `docker` (default): `docker run --rm $EUMDAC_FETCH_IMAGE` with `$EUMDAC_FETCH_DOCKER_ARGS` for credentials (an `--env-file` with `EUMDAC_KEY`/`EUMDAC_SECRET`, AWS files or keys).
+- `kubernetes`: a pod per task from `$EUMDAC_FETCH_IMAGE`, every key of the config's Secret as environment (`EUMDAC_KEY`, `EUMDAC_SECRET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
 
 ## Python API
 
@@ -123,7 +123,7 @@ Product fields are **required** (no defaults); pass them inline to `StoreConfig(
 | `max_retries` | no | 3 | Retry budget per file |
 | `quarantine_cooloff_hours` | no | 2.0 | How long a quarantine sidecar suppresses refetch |
 
-`product_dir` is `<download_root_dir>/<product_name>/`. The catalog is a local cache of that listing, rebuilt from scratch on every sync, so it is kept out of the data: `catalog_path` is `catalog_file` if set, else `$XDG_CACHE_HOME/eumdac-store/<root>/catalog.duckdb` (`<root>` is the absolute directory without its leading `/`, or `bucket/prefix` for a URL). Losing it costs one sync. A catalog left at `<download_root_dir>/catalog.duckdb` by earlier versions is deleted after the first successful sync, so a mirror of the root never carries a stale one.
+`product_dir` is `<download_root_dir>/<product_name>/`. The catalog is a local cache of that listing, rebuilt from scratch on every sync, so it is kept out of the data: `catalog_path` is `catalog_file` if set, else `$XDG_CACHE_HOME/eumdac-store/<root>/catalog.duckdb` (`<root>` is the absolute directory without its leading `/`, or `bucket/prefix` for a URL). Losing it costs one sync. A catalog left at `<download_root_dir>/catalog.duckdb` by earlier versions is deleted after the first successful sync, so a copy of the root never carries a stale one.
 
 Products under one `download_root_dir` share one catalog (one DuckDB file, one table per `product_name`).
 
