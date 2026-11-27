@@ -7,10 +7,10 @@
 # EUMDAC collection to search. Find ids in the EUMETSAT Data Store catalogue.
 collection_id: EO:EUM:DAT:METOP:ASCSZF1B
 
-# ducat product wiring:
-#   product_name      — ducat catalog table name for this product
+# ducats product wiring:
+#   product_name      — ducats catalog table name for this product
 #   filename_glob     — which files in <product_name>/ the catalog globs
-#   filename_pattern  — regex for ducat's RegexExtractor; named groups
+#   filename_pattern  — regex for ducats's RegexExtractor; named groups
 #                       (?P<start>...)/(?P<end>...) become the temporal
 #                       bounds, any other named group a categorical column
 product_name: raw

@@ -13,3 +13,4 @@ uv.lock
 .pi/
 
 src/eumdac_store/_version.py
+.agent-shell/

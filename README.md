@@ -1,6 +1,6 @@
 # eumdac-store
 
-Robust EUMDAC downloader — Python API + CLI; Docker image in the geo GitLab registry.
+Robust EUMDAC downloader — Python API + CLI, to a directory or a bucket.
 
 What it adds on top of plain `eumdac download`:
 
@@ -9,21 +9,16 @@ What it adds on top of plain `eumdac download`:
 - **Integrity validation** — each download checked against EUMDAC's size + ZIP magic before publishing. MD5 is skipped (EUMDAC publishes wrong MD5 metadata).
 - **Atomic publish** — partials are unlinked on failure, so a reader never sees half-files.
 - **Persistent-corruption quarantine** — a product that exhausts the retry budget gets a `.quarantine` sidecar (JSON `kind`: `missing` / `size` / `zip`) and is skipped until cooloff.
-- **Skip what we already have** — a [ducat](https://git.geo.tuwien.ac.at/rs/developments/ducat) catalog synced from the store (a directory or a bucket) decides presence, re-synced after each run.
+- **Skip what we already have** — a [ducats](https://github.com/TUW-GEO/ducats) catalog synced from the store (a directory or a bucket) decides presence, re-synced after each run.
 
 ## Install
 
-ducat is private to the geo GitLab PyPI registry, not public PyPI. Auth once:
-
 ```bash
-ci/add-pypi-indices.sh <your-gitlab-token>   # writes ~/.netrc for the index host
-uv sync                                       # resolves ducat from the registry
+pip install eumdac-store          # a local directory as the store
+pip install "eumdac-store[s3]"    # also object storage (s3://…)
 ```
 
-`<your-gitlab-token>` is any token with `read_package_registry` on ducat (personal access token locally; `$CI_JOB_TOKEN` or group access token in CI).
-
-Use the uv **project** interface (`uv sync` / `uv run`), never `uv pip install .` — `uv pip` ignores the source pin and grabs the wrong public `ducat`.
-Should we rename ducat? Probably. But I like the name too much at the moment.
+For development: `uv sync --extra s3`.
 
 ## CLI
 
@@ -69,7 +64,7 @@ Credentials and endpoint come from the usual AWS sources (`AWS_PROFILE`, `AWS_SH
 What differs from a local root:
 
 - **Publish** — the zip is downloaded and validated on local disk (a temp dir), then uploaded in one PUT; an object is only visible once its upload completes, so readers never see a half file.
-- **Catalog** — local, as for every root (see Configuration); ducat's `glob()` lists the bucket through the same fsspec filesystem (registered with DuckDB), so presence still comes from what is really stored.
+- **Catalog** — local, as for every root (see Configuration); ducats's `glob()` lists the bucket through the same fsspec filesystem (registered with DuckDB), so presence still comes from what is really stored.
 - **Quarantine** — sidecars are small objects next to the zips; their age is the object's LastModified (or the sidecar's own `quarantined_at`).
 - **Retention** — set a lifecycle rule on the bucket; eumdac-store never deletes.
 
@@ -81,18 +76,9 @@ eumdac-store gaps --config examples/ascat_szf.yaml --days 2   # exit 4 if any
 
 Lists the store and reports breaks in each group's time chain (groups: the pattern's named groups other than `start`/`end`, e.g. `sat`; or `gap_group_cols`). Consecutive files chain when the next starts `gap_min_seconds`..`gap_max_seconds` after the last one ends (defaults 0..1 s, as SZF). `--start`/`--end` keep the gaps that begin in that window.
 
-## Airflow: fetch DAGs for rolling archives
+## Airflow
 
-`airflow/dags/eumdac_fetch.py` builds one DAG per config in `airflow/fetch/*.yaml` (`eumdac_fetch_<name>`): `download` of the trailing `lookback_hours` (late files land; stored ones are skipped), then `gaps` over `[end - lookback, end - settle)`, which fails visibly on a gap and holds nothing up. Retention is a lifecycle rule on the bucket, which makes it a rolling archive.
-
-A fetch config is an eumdac-store config plus a `fetch:` block (schedule, start_date, lookback/settle hours, the Kubernetes Secret, pod resources); see `airflow/fetch/ascat_szf.yaml`. The DAG passes the store fields to the container as `EUMDAC_STORE_*` variables, so no config file is mounted. Add a project by adding a file.
-
-Consumers don't know about the fetch DAG: they read the archive and stage what they need. In the same Airflow they can schedule on the `download` task's Asset, whose URI is the product prefix (e.g. `s3://tuw-ascat-l1b/szf`).
-
-Runner, `EUMDAC_FETCH_RUNNER`:
-
-- `docker` (default): `docker run --rm $EUMDAC_FETCH_IMAGE` with `$EUMDAC_FETCH_DOCKER_ARGS` for credentials (an `--env-file` with `EUMDAC_KEY`/`EUMDAC_SECRET`, AWS files or keys).
-- `kubernetes`: a pod per task from `$EUMDAC_FETCH_IMAGE`, every key of the config's Secret as environment (`EUMDAC_KEY`, `EUMDAC_SECRET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
+The fetch DAG that keeps a rolling archive filled (e.g. `s3://tuw-ascat-l1b/szf/`) lives in its own repository, **eumdac-fetch**. It installs this package from PyPI at a pinned version, so no image is needed.
 
 ## Python API
 
@@ -113,9 +99,9 @@ Product fields are **required** (no defaults); pass them inline to `StoreConfig(
 | Field | Required | Default | Meaning |
 |-------|----------|---------|---------|
 | `collection_id` | **yes** | — | EUMDAC collection to search |
-| `product_name` | **yes** | — | ducat catalog table name (must be a valid identifier)
+| `product_name` | **yes** | — | ducats catalog table name (must be a valid identifier)
 | `filename_glob` | **yes** | — | Which files in `<product_name>/` the catalog globs |
-| `filename_pattern` | **yes** | — | Regex for ducat's `RegexExtractor`; `(?P<start>...)` is required, `(?P<end>...)` optional (absent → `end_ts` NULL), other named groups become categorical columns |
+| `filename_pattern` | **yes** | — | Regex for ducats's `RegexExtractor`; `(?P<start>...)` is required, `(?P<end>...)` optional (absent → `end_ts` NULL), other named groups become categorical columns |
 | `download_root_dir` | **yes** | — | EUMDAC data root: `<product_name>/` per product lives here. A directory, or a URL such as `s3://bucket/prefix` (see Object storage) |
 | `storage_options` | no | `{}` | fsspec options for a URL root |
 | `catalog_file` | no | derived | DuckDB catalog path (see below) |

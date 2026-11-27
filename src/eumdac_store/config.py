@@ -86,7 +86,7 @@ class StoreConfig(BaseSettings):
         if not self.product_name.isidentifier():
             raise ValueError(
                 f"product_name {self.product_name!r} must be a valid identifier "
-                "— ducat uses it raw as a SQL table name"
+                "— ducats uses it raw as a SQL table name"
             )
         return self
 

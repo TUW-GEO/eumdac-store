@@ -1,11 +1,19 @@
 [project]
 name = "eumdac-store"
 dynamic = ["version"]
-description = "Robust EUMDAC downloader with integrity validation, quarantine, and a ducat-backed on-disk catalog"
+description = "Robust EUMDAC downloader with integrity validation, quarantine, and a ducats-backed catalog, to a directory or a bucket"
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "TU Wien, Department of Geodesy and Geoinformation" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+]
 dependencies = [
-    # tested on 4.0.0; a major release may change the API (bounded so the image is reproducible)
+    # tested on 4.0.0; a major release may change the API
     "eumdac>=4.0,<5",
     "requests>=2.31",
     "urllib3>=2.0",
@@ -13,7 +21,7 @@ dependencies = [
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
     "pyyaml>=6.0",
-    "ducat>=0.1.3",
+    "ducats>=0.2",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +30,9 @@ s3 = [
     "universal-pathlib>=0.2",
     "s3fs>=2024.6",
 ]
+
+[project.urls]
+Repository = "https://github.com/TUW-GEO/eumdac-store"
 
 [project.scripts]
 eumdac-store = "eumdac_store.cli:main"
@@ -39,14 +50,6 @@ version-file = "src/eumdac_store/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eumdac_store"]
-
-[[tool.uv.index]]
-name = "tuwgeo"
-url = "https://git.geo.tuwien.ac.at/api/v4/groups/117/-/packages/pypi/simple/"
-explicit = true
-
-[tool.uv.sources]
-ducat = { index = "tuwgeo" }
 
 [dependency-groups]
 dev = [

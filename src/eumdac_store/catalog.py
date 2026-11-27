@@ -6,10 +6,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-from ducat.catalog import open_catalog, sync_product
-from ducat.queries import ContiguityBreak, find_contiguity_gaps
-from ducat.extract import RegexExtractor
-from ducat.registry import ProductConfig
+from ducats.catalog import open_catalog, sync_product
+from ducats.queries import ContiguityBreak, find_contiguity_gaps
+from ducats.extract import RegexExtractor
+from ducats.registry import ProductConfig
 
 from .config import StoreConfig
 from .storage import is_remote
@@ -22,7 +22,7 @@ def _open(config: StoreConfig):
     con = open_catalog(str(config.catalog_path))
     product_dir = config.product_dir
     if is_remote(product_dir):
-        # ducat lists files with DuckDB's glob(); a registered fsspec filesystem
+        # ducats lists files with DuckDB's glob(); a registered fsspec filesystem
         # serves it with the same credentials the fetcher uses.
         con.register_filesystem(product_dir.fs)
     return con
@@ -100,7 +100,7 @@ def gaps(
     """Breaks in the chain of stored files whose gap begins in ``[start, end)``.
 
     Syncs the catalog from the store first (one listing), so it can run in a fresh
-    container. Times are naive UTC, as ducat stores them.
+    container. Times are naive UTC, as ducats stores them.
     """
     con = _open(config)
     try:

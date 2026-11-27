@@ -88,7 +88,7 @@ def _cmd_sync(args: argparse.Namespace) -> None:
 
 
 def _cmd_status(args: argparse.Namespace) -> None:
-    from ducat.catalog import open_catalog, sync_status
+    from ducats.catalog import open_catalog, sync_status
 
     config = _load_config(args)
     con = open_catalog(str(config.catalog_path))
@@ -158,7 +158,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     _add_window(p_ls)
     p_ls.set_defaults(func=_cmd_list)
 
-    p_sync = sub.add_parser("sync", help="Re-sync the ducat catalog from the store")
+    p_sync = sub.add_parser("sync", help="Re-sync the ducats catalog from the store")
     _add_common(p_sync)
     p_sync.set_defaults(func=_cmd_sync)
 
