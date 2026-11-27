@@ -38,11 +38,13 @@ ARG UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token
 ARG UV_INDEX_TUWGEO_PASSWORD
 RUN uv sync --no-dev --no-editable --extra s3
 
-ENV PATH="/opt/venv/bin:$PATH"
+ENV PATH="/opt/venv/bin:$PATH" \
+    XDG_CACHE_HOME=/tmp/eumdac-store-cache
 
 # Non-root runtime user. The download dir (or bucket) is supplied at run time
 # (see ascat-zarr-nrt docker-compose.yml). The catalog lives in ~/.cache and is
-# rebuilt by the first sync of each run; mount it to keep it between runs.
+# rebuilt by the first sync of each run. XDG_CACHE_HOME is under /tmp so any
+# --user can write it (compose runs as the host UID with HOME=/app).
 RUN useradd -m -u 1000 esm
 USER esm
 

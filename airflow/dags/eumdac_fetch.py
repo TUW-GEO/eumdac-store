@@ -24,8 +24,10 @@ Runner (``EUMDAC_FETCH_RUNNER``):
 
 - ``docker`` (default; radar01): ``docker run --rm`` of ``EUMDAC_FETCH_IMAGE`` with
   ``EUMDAC_FETCH_DOCKER_ARGS`` (credentials: an ``--env-file``, mounted AWS files, ...).
-- ``kubernetes`` (EODC): a pod per task; credentials from the Secret named by the config's
-  ``secret`` (default ``eumdac-fetch``), all of its keys as environment variables
+- ``kubernetes`` (EODC): a pod per task in ``EUMDAC_FETCH_NAMESPACE`` (default: the
+  provider's), the image pulled with the Secret ``EUMDAC_FETCH_IMAGE_PULL_SECRET`` (if set);
+  credentials from the Secret named by the config's ``secret`` (default ``eumdac-fetch``),
+  all of its keys as environment variables
   (``EUMDAC_KEY``/``EUMDAC_SECRET``, ``AWS_ACCESS_KEY_ID``/``AWS_SECRET_ACCESS_KEY``).
 
 Imports only Airflow, PyYAML and the standard library (eumdac-store runs in the image).
@@ -50,6 +52,8 @@ CONFIG_DIR = Path(
     os.environ.get("EUMDAC_FETCH_CONFIG_DIR", Path(__file__).resolve().parent.parent / "fetch")
 )
 DOCKER_ARGS = os.environ.get("EUMDAC_FETCH_DOCKER_ARGS", "")
+NAMESPACE = os.environ.get("EUMDAC_FETCH_NAMESPACE") or None
+IMAGE_PULL_SECRET = os.environ.get("EUMDAC_FETCH_IMAGE_PULL_SECRET") or None
 
 #: the fetch block's keys and defaults
 FETCH_DEFAULTS = {
@@ -100,6 +104,11 @@ def _task(task_id: str, name: str, args: list[str], env: dict, fetch: dict, **kw
         from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
         from kubernetes.client import models as k8s
 
+        pod_kwargs = {}
+        if NAMESPACE:
+            pod_kwargs["namespace"] = NAMESPACE
+        if IMAGE_PULL_SECRET:
+            pod_kwargs["image_pull_secrets"] = [k8s.V1LocalObjectReference(name=IMAGE_PULL_SECRET)]
         return KubernetesPodOperator(
             name=f"eumdac-{re.sub(r'[^a-z0-9]+', '-', f'{name}-{task_id}'.lower())}",
             image=IMAGE,
@@ -118,6 +127,7 @@ def _task(task_id: str, name: str, args: list[str], env: dict, fetch: dict, **kw
             ),
             get_logs=True,
             on_finish_action="delete_succeeded_pod",
+            **pod_kwargs,
             **common,
         )
 
