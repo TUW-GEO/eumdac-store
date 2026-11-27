@@ -54,6 +54,25 @@ eumdac-store status --config examples/ascat_szf.yaml ...
 
 Credentials: `EUMDAC_KEY` / `EUMDAC_SECRET` in the environment or `.env`, or EUMETSAT's own `credentials.json` (`{"consumer_key": …, "consumer_secret": …}`) placed at `$XDG_CONFIG_HOME/eumdac-store/credentials.json` (default `~/.config/eumdac-store/credentials.json`). Env vars win over the file. Config also via `$EUMDAC_STORE_CONFIG` or `EUMDAC_STORE_*` env vars; per-flag options win.
 
+## Object storage (S3)
+
+`download_root_dir` may be a URL instead of a directory; the local filesystem stays the default.
+
+```bash
+uv sync --extra s3     # universal-pathlib + s3fs
+eumdac-store download --config examples/ascat_szf.yaml --days 1 \
+  --download-root-dir s3://tuw-ascat-l1b/eumdac
+```
+
+Credentials and endpoint come from the usual AWS sources (`AWS_PROFILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL`) or from `storage_options` (YAML, or `EUMDAC_STORE_STORAGE_OPTIONS` as JSON), passed to fsspec as is, e.g. `{"profile": "tuw-ascat-l1b", "endpoint_url": "https://objects.eodc.eu"}`.
+
+What differs from a local root:
+
+- **Publish** — the zip is downloaded and validated on local disk (a temp dir), then uploaded in one PUT; an object is only visible once its upload completes, so readers never see a half file.
+- **Catalog** — the DuckDB file stays local: `catalog_file`, default `$XDG_CACHE_HOME/eumdac-store/<bucket>/<prefix>/catalog.duckdb`. ducat's `glob()` lists the bucket through the same fsspec filesystem (registered with DuckDB), so presence still comes from what is really stored.
+- **Quarantine** — sidecars are small objects next to the zips; their age is the object's LastModified (or the sidecar's own `quarantined_at`).
+- **Retention** — set a lifecycle rule on the bucket; eumdac-store never deletes.
+
 ## Python API
 
 ```python
@@ -76,12 +95,14 @@ Product fields are **required** (no defaults); pass them inline to `StoreConfig(
 | `product_name` | **yes** | — | ducat catalog table name (must be a valid identifier)
 | `filename_glob` | **yes** | — | Which files in `<product_name>/` the catalog globs |
 | `filename_pattern` | **yes** | — | Regex for ducat's `RegexExtractor`; `(?P<start>...)` is required, `(?P<end>...)` optional (absent → `end_ts` NULL), other named groups become categorical columns |
-| `download_root_dir` | **yes** | — | EUMDAC data root: `catalog.duckdb` + `<product_name>/` per product live here |
+| `download_root_dir` | **yes** | — | EUMDAC data root: `catalog.duckdb` + `<product_name>/` per product live here. A directory, or a URL such as `s3://bucket/prefix` (see Object storage) |
+| `storage_options` | no | `{}` | fsspec options for a URL root |
+| `catalog_file` | no | derived | Local DuckDB catalog path (see below) |
 | `max_workers` | no | 10 | Parallel downloads (hard-clamped to 10) |
 | `max_retries` | no | 3 | Retry budget per file |
 | `quarantine_cooloff_hours` | no | 2.0 | How long a quarantine sidecar suppresses refetch |
 
-`catalog_path` and `product_dir` are derived: `<download_root_dir>/catalog.duckdb` and `<download_root_dir>/<product_name>/`.
+`catalog_path` and `product_dir` are derived: `<download_root_dir>/catalog.duckdb` (unless `catalog_file` is set; for a URL root it defaults to the local cache) and `<download_root_dir>/<product_name>/`.
 
 Keep `download_root_dir` the same across configs so products share one catalog (one DuckDB file, one table per `product_name`) — split only to physically separate collections. Deriving the catalog from the root keeps the index and the zips from drifting apart.
 

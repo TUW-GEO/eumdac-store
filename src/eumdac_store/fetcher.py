@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import shutil
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -36,6 +37,7 @@ def _load_credentials() -> tuple[str, str]:
     )
 
 from .config import EUMDAC_PARALLEL_CONNECTION_CEILING, StoreConfig
+from .storage import is_remote, publish
 from .integrity import (
     CorruptDownloadError,
     CorruptKind,
@@ -146,7 +148,7 @@ class EumdacFetcher:
         *,
         max_workers: Optional[int] = None,
         max_retries: Optional[int] = None,
-    ) -> List[Path]:
+    ) -> List:
         retries = self.config.max_retries if max_retries is None else max_retries
         if max_workers is None:
             effective_workers = EUMDAC_PARALLEL_CONNECTION_CEILING
@@ -164,7 +166,7 @@ class EumdacFetcher:
             "Fetching %d product(s) with %d parallel worker(s)", len(products), effective_workers
         )
 
-        downloaded: List[Path] = []
+        downloaded: List = []
         with ThreadPoolExecutor(max_workers=effective_workers) as executor:
             future_to_product = {
                 executor.submit(
@@ -193,7 +195,7 @@ class EumdacFetcher:
         product,
         product_id: str,
         max_retries: int,
-    ) -> Path | None:
+    ):
         last_corrupt_kind: Optional[CorruptKind] = None
         last_corrupt_reason: Optional[str] = None
         for attempt in range(max_retries):
@@ -265,12 +267,18 @@ class EumdacFetcher:
             )
         return None
 
-    def _fetch_single_product(self, product, product_id: str) -> Path | None:
+    def _fetch_single_product(self, product, product_id: str):
         if not product_id.endswith(".zip"):
             product_id = product_id + ".zip"
         local_path = self.config.product_dir / product_id
-        partial_path = local_path.with_suffix(local_path.suffix + ".partial")
-        local_path.parent.mkdir(parents=True, exist_ok=True)
+        if is_remote(local_path):
+            # Download and validate on local disk, then publish with one upload.
+            staging = Path(tempfile.mkdtemp(prefix="eumdac-store-"))
+            partial_path = staging / (product_id + ".partial")
+        else:
+            staging = None
+            partial_path = local_path.with_suffix(local_path.suffix + ".partial")
+            local_path.parent.mkdir(parents=True, exist_ok=True)
 
         published = False
         try:
@@ -290,7 +298,7 @@ class EumdacFetcher:
                 assert reason is not None
                 raise CorruptDownloadError(kind, reason)
 
-            partial_path.replace(local_path)
+            publish(partial_path, local_path)
             published = True
             clear_quarantine(local_path)
             self.logger.info("Downloaded: %s -> %s", product_id, local_path)
@@ -298,3 +306,5 @@ class EumdacFetcher:
         finally:
             if not published:
                 partial_path.unlink(missing_ok=True)
+            if staging is not None:
+                shutil.rmtree(staging, ignore_errors=True)

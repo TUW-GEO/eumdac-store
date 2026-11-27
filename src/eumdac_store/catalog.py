@@ -7,6 +7,18 @@ from ducat.extract import RegexExtractor
 from ducat.registry import ProductConfig
 
 from .config import StoreConfig
+from .storage import is_remote
+
+
+def _open(config: StoreConfig):
+    config.catalog_path.parent.mkdir(parents=True, exist_ok=True)
+    con = open_catalog(str(config.catalog_path))
+    product_dir = config.product_dir
+    if is_remote(product_dir):
+        # ducat lists files with DuckDB's glob(); a registered fsspec filesystem
+        # serves it with the same credentials the fetcher uses.
+        con.register_filesystem(product_dir.fs)
+    return con
 
 
 def raw_product(config: StoreConfig) -> ProductConfig:
@@ -22,8 +34,7 @@ def raw_product(config: StoreConfig) -> ProductConfig:
 
 
 def sync(config: StoreConfig) -> int:
-    config.catalog_path.parent.mkdir(parents=True, exist_ok=True)
-    con = open_catalog(str(config.catalog_path))
+    con = _open(config)
     try:
         return sync_product(con, raw_product(config))
     finally:
@@ -31,11 +42,10 @@ def sync(config: StoreConfig) -> int:
 
 
 def present_filenames(config: StoreConfig, *, resync: bool = True) -> set[str]:
-    con = open_catalog(str(config.catalog_path))
+    con = _open(config)
     try:
         product = raw_product(config)
         if resync:
-            config.catalog_path.parent.mkdir(parents=True, exist_ok=True)
             sync_product(con, product)
         rows = con.execute(f"SELECT file FROM {product.name}").fetchall()
     finally:

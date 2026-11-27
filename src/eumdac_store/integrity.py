@@ -41,7 +41,9 @@ def zip_is_valid(
                 f"size {actual_size} bytes (floor {actual_kb_floor} KB) "
                 f"!= expected {expected_size_kb} KB",
             )
-    if not zipfile.is_zipfile(path):
+    with path.open("rb") as fh:
+        is_zip = zipfile.is_zipfile(fh)
+    if not is_zip:
         return (
             False,
             CorruptKind.ZIP,
@@ -58,8 +60,23 @@ def is_actively_quarantined(path: Path, cooloff_hours: float) -> bool:
     qp = quarantine_path(path)
     if not qp.exists():
         return False
-    age_hours = (time.time() - qp.stat().st_mtime) / 3600
+    mtime = qp.stat().st_mtime or _recorded_quarantine_time(qp)
+    age_hours = (time.time() - mtime) / 3600
     return age_hours < cooloff_hours
+
+
+def _recorded_quarantine_time(qp) -> float:
+    """The sidecar's own ``quarantined_at``, for stores that report no mtime."""
+    try:
+        stamp = json.loads(qp.read_text())["quarantined_at"]
+        # Written as isoformat() + "Z" on an aware datetime ("...+00:00Z").
+        stamp = stamp.removesuffix("Z")
+        dt = datetime.datetime.fromisoformat(stamp)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.UTC)
+        return dt.timestamp()
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.0
 
 
 def write_quarantine(

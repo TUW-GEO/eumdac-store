@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import datetime
 import io
+import uuid
 import zipfile
 from pathlib import Path
 
+import fsspec
 import pytest
 import yaml
 
@@ -74,12 +76,20 @@ def name_for(dt: datetime.datetime, sat: str = "M01") -> str:
     return f"ASCA_SZF_1B_{sat}_{stamp}Z_{stamp}Z_N_O_{stamp}Z"
 
 
-@pytest.fixture
-def config(tmp_path) -> StoreConfig:
-    return StoreConfig(
-        download_root_dir=tmp_path,
-        **ASCAT_SZF,
-    )
+@pytest.fixture(params=["local", "remote"])
+def config(request, tmp_path, monkeypatch) -> StoreConfig:
+    """Every test that takes ``config`` runs on a local root and on an fsspec URL root.
+
+    The remote root is fsspec's in-memory filesystem, standing in for s3:// — the
+    same UPath/fsspec code paths, no network.
+    """
+    if request.param == "local":
+        yield StoreConfig(download_root_dir=tmp_path, **ASCAT_SZF)
+        return
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    root = f"memory://bucket/{uuid.uuid4().hex}"
+    yield StoreConfig(download_root_dir=root, **ASCAT_SZF)
+    fsspec.filesystem("memory").rm(root.removeprefix("memory://"), recursive=True)
 
 
 @pytest.fixture

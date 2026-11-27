@@ -26,7 +26,7 @@ def _validation_error_message(e: ValidationError) -> str:
 def _load_config(args: argparse.Namespace) -> StoreConfig:
     yaml_path = args.config or os.environ.get("EUMDAC_STORE_CONFIG")
     overrides = {
-        "download_root_dir": Path(args.download_root_dir) if args.download_root_dir else None,
+        "download_root_dir": args.download_root_dir or None,
     }
     try:
         return StoreConfig.from_yaml(Path(yaml_path) if yaml_path else None, **overrides)
@@ -84,7 +84,7 @@ def _cmd_sync(args: argparse.Namespace) -> None:
 
     config = _load_config(args)
     rows = catalog.sync(config)
-    print(f"synced {config.product_name}: {rows} rows -> {config.catalog_path}")
+    print(f"synced {config.product_name}: {rows} rows from {config.product_dir} -> {config.catalog_path}")
 
 
 def _cmd_status(args: argparse.Namespace) -> None:
@@ -109,7 +109,7 @@ def _cmd_status(args: argparse.Namespace) -> None:
 
 def _add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--config", help="Path to a YAML config file (or $EUMDAC_STORE_CONFIG)")
-    p.add_argument("--download-root-dir", help="EUMDAC downloads root (catalog.duckdb + <product_name>/ live here)")
+    p.add_argument("--download-root-dir", help="EUMDAC downloads root: a directory, or s3://bucket/prefix with eumdac-store[s3]")
 
 
 def _add_window(p: argparse.ArgumentParser) -> None:
