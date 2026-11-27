@@ -5,7 +5,8 @@ description = "Robust EUMDAC downloader with integrity validation, quarantine, a
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "eumdac>=1.0",
+    # tested on 4.0.0; a major release may change the API (bounded so the image is reproducible)
+    "eumdac>=4.0,<5",
     "requests>=2.31",
     "urllib3>=2.0",
     "python-dotenv>=1.0",
