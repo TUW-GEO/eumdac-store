@@ -35,6 +35,13 @@ class StoreConfig(BaseSettings):
     max_retries: int = 3
     quarantine_cooloff_hours: float = 2.0
 
+    # `gaps`: consecutive files of a group chain when the next starts between
+    # gap_min_seconds and gap_max_seconds after the last one's end (SZF: 0-1 s).
+    # Groups default to the pattern's named groups other than start/end.
+    gap_group_cols: Optional[list[str]] = None
+    gap_min_seconds: float = 0.0
+    gap_max_seconds: float = 1.0
+
     @field_validator("download_root_dir", mode="before")
     @classmethod
     def _root_path_or_url(cls, v: Any) -> Any:

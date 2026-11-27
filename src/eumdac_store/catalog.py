@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import logging
+import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Optional
 
 from ducat.catalog import open_catalog, sync_product
+from ducat.queries import ContiguityBreak, find_contiguity_gaps
 from ducat.extract import RegexExtractor
 from ducat.registry import ProductConfig
 
@@ -77,3 +81,53 @@ def present_filenames(config: StoreConfig, *, resync: bool = True) -> set[str]:
     finally:
         con.close()
     return {Path(r[0]).name for r in rows}
+
+
+def gap_group_cols(config: StoreConfig) -> list[str]:
+    if config.gap_group_cols is not None:
+        return list(config.gap_group_cols)
+    names = re.compile(config.filename_pattern).groupindex
+    return [n for n in names if n not in ("start", "end")]
+
+
+def gaps(
+    config: StoreConfig,
+    *,
+    start: Optional[datetime] = None,
+    end: Optional[datetime] = None,
+    resync: bool = True,
+) -> list[ContiguityBreak]:
+    """Breaks in the chain of stored files whose gap begins in ``[start, end)``.
+
+    Syncs the catalog from the store first (one listing), so it can run in a fresh
+    container. Times are naive UTC, as ducat stores them.
+    """
+    con = _open(config)
+    try:
+        product = raw_product(config)
+        if resync:
+            sync_product(con, product)
+        reports = find_contiguity_gaps(
+            con,
+            product.name,
+            gap_group_cols(config),
+            min_gap=timedelta(seconds=config.gap_min_seconds),
+            max_gap=timedelta(seconds=config.gap_max_seconds),
+        )
+    finally:
+        con.close()
+    if resync:
+        _remove_root_catalog(config)
+    start, end = _naive_utc(start), _naive_utc(end)
+    return [
+        b
+        for r in reports
+        for b in r.breaks
+        if (start is None or b.end_ts >= start) and (end is None or b.end_ts < end)
+    ]
+
+
+def _naive_utc(t: Optional[datetime]) -> Optional[datetime]:
+    if t is None or t.tzinfo is None:
+        return t
+    return t.astimezone(timezone.utc).replace(tzinfo=None)

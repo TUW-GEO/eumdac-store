@@ -73,6 +73,27 @@ What differs from a local root:
 - **Quarantine** — sidecars are small objects next to the zips; their age is the object's LastModified (or the sidecar's own `quarantined_at`).
 - **Retention** — set a lifecycle rule on the bucket; eumdac-store never deletes.
 
+## Gaps
+
+```bash
+eumdac-store gaps --config examples/ascat_szf.yaml --days 2   # exit 4 if any
+```
+
+Lists the store and reports breaks in each group's time chain (groups: the pattern's named groups other than `start`/`end`, e.g. `sat`; or `gap_group_cols`). Consecutive files chain when the next starts `gap_min_seconds`..`gap_max_seconds` after the last one ends (defaults 0..1 s, as SZF). `--start`/`--end` keep the gaps that begin in that window.
+
+## Airflow: rolling mirrors
+
+`airflow/dags/eumdac_mirror.py` builds one DAG per config in `airflow/mirrors/*.yaml` (`eumdac_mirror_<name>`): `download` of the trailing `lookback_hours` (late files land; stored ones are skipped), then `gaps` over `[end - lookback, end - settle)`, which fails visibly on a gap and holds nothing up. Retention is a lifecycle rule on the bucket.
+
+A mirror config is an eumdac-store config plus a `mirror:` block (schedule, start_date, lookback/settle hours, the Kubernetes Secret, pod resources); see `airflow/mirrors/ascat_szf.yaml`. The DAG passes the store fields to the container as `EUMDAC_STORE_*` variables, so no config file is mounted. Add a project by adding a file.
+
+Consumers don't know about the mirror: they read the store and copy what they need. In the same Airflow they can schedule on the `download` task's Asset, whose URI is the product prefix (e.g. `s3://tuw-ascat-l1b/eumdac/raw`).
+
+Runner, `EUMDAC_MIRROR_RUNNER`:
+
+- `docker` (default): `docker run --rm $EUMDAC_MIRROR_IMAGE` with `$EUMDAC_MIRROR_DOCKER_ARGS` for credentials (an `--env-file` with `EUMDAC_KEY`/`EUMDAC_SECRET`, AWS files or keys).
+- `kubernetes`: a pod per task from `$EUMDAC_MIRROR_IMAGE`, every key of the mirror's Secret as environment (`EUMDAC_KEY`, `EUMDAC_SECRET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
+
 ## Python API
 
 ```python

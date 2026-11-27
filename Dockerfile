@@ -36,7 +36,7 @@ COPY src ./src
 # tuwgeo source pin is honored; `uv pip install` would ignore it.
 ARG UV_INDEX_TUWGEO_USERNAME=gitlab-ci-token
 ARG UV_INDEX_TUWGEO_PASSWORD
-RUN uv sync --no-dev --no-editable
+RUN uv sync --no-dev --no-editable --extra s3
 
 ENV PATH="/opt/venv/bin:$PATH"
 

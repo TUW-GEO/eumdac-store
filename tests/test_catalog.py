@@ -70,3 +70,50 @@ def test_sync_keeps_root_catalog_when_it_is_the_configured_one(tmp_path):
     cfg.product_dir.mkdir(parents=True)
     catalog.sync(cfg)
     assert (root / "catalog.duckdb").exists()
+
+
+def _touch(config, *names):
+    config.product_dir.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        (config.product_dir / n).write_bytes(b"x")
+
+
+def _szf(sat, start, end):
+    return f"ASCA_SZF_1B_{sat}_{start}Z_{end}Z_N_O_{end}Z.zip"
+
+
+def test_gaps_reports_breaks_per_satellite_in_window(config):
+    import datetime as dt
+
+    _touch(
+        config,
+        _szf("M01", "20261126000000", "20261126014159"),
+        _szf("M01", "20261126014200", "20261126032359"),  # chains (1 s)
+        _szf("M01", "20261126050000", "20261126064159"),  # gap after 03:23:59
+        _szf("M03", "20261126000000", "20261126014159"),
+        _szf("M03", "20261126014159", "20261126032359"),  # chains (0 s)
+    )
+    breaks = catalog.gaps(config)
+    assert [(b.kind, b.group, b.end_ts) for b in breaks] == [
+        ("gap", ("M01",), dt.datetime(2026, 11, 26, 3, 23, 59))
+    ]
+    assert catalog.gaps(config, start=dt.datetime(2026, 11, 26, 4, tzinfo=dt.UTC)) == []
+    assert catalog.gap_group_cols(config) == ["sat"]
+
+
+def test_gaps_cli_exits_4_on_a_gap(config, monkeypatch):
+    import pytest
+    from eumdac_store import cli
+
+    _touch(
+        config,
+        _szf("M01", "20261126000000", "20261126014159"),
+        _szf("M01", "20261126050000", "20261126064159"),
+    )
+    monkeypatch.setattr(cli, "_load_config", lambda args: config)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["gaps"])
+    assert e.value.code == 4
+    _touch(config)  # no-op; a chained archive exits 0
+    monkeypatch.setattr(cli, "_load_config", lambda args: config.model_copy(update={"gap_max_seconds": 99999}))
+    cli.main(["gaps"])

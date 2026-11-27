@@ -107,6 +107,26 @@ def _cmd_status(args: argparse.Namespace) -> None:
         print(f"quarantine sidecars: {n_quarantine} in {config.product_dir}")
 
 
+def _cmd_gaps(args: argparse.Namespace) -> None:
+    from . import catalog
+
+    config = _load_config(args)
+    start = _parse_iso(args.start)
+    end = _parse_iso(args.end)
+    if start is None and end is None and args.days is not None:
+        end = datetime.datetime.now(datetime.UTC)
+        start = end - datetime.timedelta(days=args.days)
+    breaks = catalog.gaps(config, start=start, end=end)
+    window = f"{start.isoformat() if start else '-'} .. {end.isoformat() if end else '-'}"
+    groups = ",".join(catalog.gap_group_cols(config)) or "-"
+    print(f"gaps in {config.product_dir} by {groups}, window {window}: {len(breaks)}")
+    for b in breaks:
+        group = "/".join(str(v) for v in b.group) or "-"
+        print(f"  {b.kind} {group} {b.end_ts:%Y-%m-%dT%H:%M:%S} -> {b.next_start_ts:%Y-%m-%dT%H:%M:%S} ({b.delta})")
+    if breaks:
+        raise SystemExit(4)
+
+
 def _add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--config", help="Path to a YAML config file (or $EUMDAC_STORE_CONFIG)")
     p.add_argument("--download-root-dir", help="EUMDAC downloads root: a directory, or s3://bucket/prefix with eumdac-store[s3]")
@@ -145,6 +165,15 @@ def main(argv: Optional[list[str]] = None) -> None:
     p_status = sub.add_parser("status", help="Catalog sync status + quarantine count")
     _add_common(p_status)
     p_status.set_defaults(func=_cmd_status)
+
+    p_gaps = sub.add_parser(
+        "gaps", help="Breaks in the stored files' time chain (exit 4 if any)"
+    )
+    _add_common(p_gaps)
+    p_gaps.add_argument("--days", type=float, default=None, help="Window: the last N days (default: all)")
+    p_gaps.add_argument("--start", help="ISO datetime: only gaps beginning at or after it")
+    p_gaps.add_argument("--end", help="ISO datetime: only gaps beginning before it")
+    p_gaps.set_defaults(func=_cmd_gaps)
 
     args = parser.parse_args(argv)
     args.func(args)
