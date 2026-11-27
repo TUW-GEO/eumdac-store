@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Copyright (c) 2026 TU Wien
+# SPDX-FileContributor: For a full list of authors, see the AUTHORS file.
+
 """Where the store lives: a local directory or an fsspec URL (``s3://bucket/prefix``).
 
 A local root is a plain :class:`pathlib.Path` and behaves exactly as before. A URL

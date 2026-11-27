@@ -5,8 +5,8 @@ description = "Robust EUMDAC downloader with integrity validation, quarantine, a
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
-license-files = ["LICENSE"]
-authors = [{ name = "TU Wien, Department of Geodesy and Geoinformation" }]
+license-files = ["LICENSE.txt"]
+authors = [{ name = "TU Wien", email = "remote.sensing@geo.tuwien.ac.at" }]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
