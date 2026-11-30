@@ -22,11 +22,6 @@ dependencies = [
     "pydantic-settings>=2.0",
     "pyyaml>=6.0",
     "ducats>=0.2",
-]
-
-[project.optional-dependencies]
-# Object-store roots (download_root_dir: s3://bucket/prefix).
-s3 = [
     "universal-pathlib>=0.2",
     "s3fs>=2024.6",
 ]
@@ -54,8 +49,6 @@ packages = ["src/eumdac_store"]
 [dependency-groups]
 dev = [
     "pytest>=8.0",
-    "universal-pathlib>=0.2",
-    "s3fs>=2024.6",
 ]
 
 [tool.pytest.ini_options]

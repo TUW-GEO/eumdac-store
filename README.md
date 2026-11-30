@@ -14,11 +14,10 @@ What it adds on top of plain `eumdac download`:
 ## Install
 
 ```bash
-pip install eumdac-store          # a local directory as the store
-pip install "eumdac-store[s3]"    # also object storage (s3://…)
+pip install eumdac-store
 ```
 
-For development: `uv sync --extra s3`.
+For development: `uv sync`.
 
 ## CLI
 
@@ -54,7 +53,6 @@ Credentials: `EUMDAC_KEY` / `EUMDAC_SECRET` in the environment or `.env`, or EUM
 `download_root_dir` may be a URL instead of a directory; the local filesystem stays the default.
 
 ```bash
-uv sync --extra s3     # universal-pathlib + s3fs
 eumdac-store download --config examples/ascat_szf.yaml --days 1 \
   --download-root-dir s3://tuw-ascat-l1b/eumdac
 ```
@@ -75,10 +73,6 @@ eumdac-store gaps --config examples/ascat_szf.yaml --days 2   # exit 4 if any
 ```
 
 Lists the store and reports breaks in each group's time chain (groups: the pattern's named groups other than `start`/`end`, e.g. `sat`; or `gap_group_cols`). Consecutive files chain when the next starts `gap_min_seconds`..`gap_max_seconds` after the last one ends (defaults 0..1 s, as SZF). `--start`/`--end` keep the gaps that begin in that window.
-
-## Airflow
-
-The fetch DAG that keeps a rolling archive filled (e.g. `s3://tuw-ascat-l1b/szf/`) lives in its own repository, **eumdac-fetch**. It installs this package from PyPI at a pinned version, so no image is needed.
 
 ## Python API
 

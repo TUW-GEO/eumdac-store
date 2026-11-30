@@ -133,7 +133,7 @@ def _cmd_gaps(args: argparse.Namespace) -> None:
 
 def _add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--config", help="Path to a YAML config file (or $EUMDAC_STORE_CONFIG)")
-    p.add_argument("--download-root-dir", help="EUMDAC downloads root: a directory, or s3://bucket/prefix with eumdac-store[s3]")
+    p.add_argument("--download-root-dir", help="EUMDAC downloads root: a directory, or s3://bucket/prefix")
 
 
 def _add_window(p: argparse.ArgumentParser) -> None:

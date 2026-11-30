@@ -20,7 +20,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync --dev --extra s3
+      - run: uv sync --dev
       - run: uv run pytest tests
 
   publish:

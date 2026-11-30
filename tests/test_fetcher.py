@@ -282,7 +282,6 @@ def test_eumdac_config_ignores_our_own_variables(monkeypatch, caplog):
     monkeypatch.setenv("EUMDAC_KEY", "k")
     monkeypatch.setenv("EUMDAC_SECRET", "s")
     monkeypatch.setenv("EUMDAC_STORE_PRODUCT_NAME", "szf")
-    monkeypatch.setenv("EUMDAC_FETCH_VENV_DIR", "/tmp/x")
     monkeypatch.setenv("EUMDAC_DOWNLOAD_APP_MAX_CHUNK_DOWNLOAD_ATTEMPTS", "7")
     monkeypatch.setattr(eumdac_config, "_config_instance", None)
     with caplog.at_level("WARNING"):

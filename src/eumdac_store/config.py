@@ -22,7 +22,7 @@ class StoreConfig(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="EUMDAC_STORE_", extra="ignore")
 
     collection_id: str
-    # A local directory, or a URL such as s3://bucket/prefix (needs eumdac-store[s3]).
+    # A local directory, or a URL such as s3://bucket/prefix.
     download_root_dir: Union[Path, str]
     # fsspec options for a URL root, e.g. {profile: ..., endpoint_url: ...}; s3fs
     # also reads AWS_PROFILE / AWS_ENDPOINT_URL / AWS_* keys from the environment.

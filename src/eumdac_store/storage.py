@@ -7,8 +7,7 @@
 A local root is a plain :class:`pathlib.Path` and behaves exactly as before. A URL
 root is a :class:`upath.UPath`, which offers the same path API (``/``, ``exists``,
 ``stat``, ``open``, ``rename``, ``glob``, ``unlink``) over the object store, so the
-fetcher, quarantine sidecars and catalog use one code path for both. The S3 extra
-(``eumdac-store[s3]``) provides ``universal-pathlib`` and ``s3fs``.
+fetcher, quarantine sidecars and catalog use one code path for both.
 """
 
 from __future__ import annotations
@@ -26,13 +25,8 @@ def is_url(root: Union[str, Path]) -> bool:
 def open_root(root: Union[str, Path], storage_options: dict | None = None) -> StorePath:
     if not is_url(root):
         return Path(root)
-    try:
-        from upath import UPath
-    except ImportError as e:  # pragma: no cover - depends on the install
-        raise ImportError(
-            f"download_root_dir {root!s} is a URL; install eumdac-store[s3] "
-            "(universal-pathlib + s3fs) to use an object-store root"
-        ) from e
+    from upath import UPath
+
     options = {"use_listings_cache": False, **(storage_options or {})}
     return UPath(str(root), **options)
 

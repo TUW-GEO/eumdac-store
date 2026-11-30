@@ -24,15 +24,15 @@ from eumdac.product import ProductError
 
 #: our own EUMDAC_* variables, which are not eumdac's settings
 _OWN_ENV = ("EUMDAC_KEY", "EUMDAC_SECRET")
-_OWN_ENV_PREFIXES = ("EUMDAC_STORE_", "EUMDAC_FETCH_")
+_OWN_ENV_PREFIX = "EUMDAC_STORE_"
 
 
 def _eumdac_config_without_ours() -> None:
     """Build eumdac's shared config from the environment minus our own variables.
 
     eumdac 4 reads every ``EUMDAC_*`` variable as a setting and warns "no matching config
-    key" for each one it doesn't know, which is all of ours (credentials, ``EUMDAC_STORE_*``
-    config, the fetch DAG's ``EUMDAC_FETCH_*``). Its own variables still apply.
+    key" for each one it doesn't know, which is all of ours (the credentials and the
+    ``EUMDAC_STORE_*`` config). Its own variables still apply.
     """
     try:
         from eumdac import config as eumdac_config
@@ -43,7 +43,7 @@ def _eumdac_config_without_ours() -> None:
     env = {
         name: value
         for name, value in os.environ.items()
-        if name not in _OWN_ENV and not name.startswith(_OWN_ENV_PREFIXES)
+        if name not in _OWN_ENV and not name.startswith(_OWN_ENV_PREFIX)
     }
     eumdac_config._config_instance = eumdac_config.Config(env=env)
 
