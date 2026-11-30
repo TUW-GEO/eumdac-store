@@ -1,9 +1,15 @@
 # eumdac-store
 
-Downloads EUMDAC products into a directory or an S3 bucket. It checks each
-file's size and zip structure, retries, quarantines files that stay corrupt,
-and skips what the store already has (a [ducats](https://github.com/TUW-GEO/ducats)
-catalog).
+Keeps a directory or S3 bucket filled with an EUMDAC collection. `eumdac`
+downloads what you ask for; eumdac-store is for running the same window again
+and again (e.g. hourly):
+
+- Skips what is already stored, using a [ducats](https://github.com/TUW-GEO/ducats) catalog of the store.
+- Checks each file's size and zip structure (EUMDAC's MD5s are wrong) and retries bad ones.
+- Quarantines a file that stays corrupt, so later runs don't keep fetching it.
+- Never leaves partial files under their final name.
+- Stays within EUMDAC's limit of 10 parallel connections.
+- Reports gaps in the stored time series (`gaps`).
 
 ```bash
 pip install eumdac-store
