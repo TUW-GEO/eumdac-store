@@ -57,9 +57,8 @@ def sync(config: StoreConfig) -> int:
 def _remove_root_catalog(config: StoreConfig) -> None:
     """Drop a stale <root>/catalog.duckdb once the cache catalog has synced.
 
-    Catalogs used to sit in the download root. They are rebuilt from the listing on
-    every sync, so the old file holds nothing the new one lacks; left in place it
-    would be copied with the zips and read as current.
+    Older versions kept the catalog in the root, where it would be copied with the
+    zips and read as current.
     """
     old = config.root_catalog_path
     if old is None or not old.exists():
@@ -103,8 +102,7 @@ def gaps(
 ) -> list[ContiguityBreak]:
     """Breaks in the chain of stored files whose gap begins in ``[start, end)``.
 
-    Syncs the catalog from the store first (one listing), so it can run in a fresh
-    container. Times are naive UTC, as ducats stores them.
+    Syncs the catalog first. Times are naive UTC, as ducats stores them.
     """
     con = _open(config)
     try:

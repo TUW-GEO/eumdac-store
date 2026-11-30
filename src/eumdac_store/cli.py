@@ -150,7 +150,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(prog="eumdac-store")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_dl = sub.add_parser("download", help="Download a window, skipping what we already have")
+    p_dl = sub.add_parser("download", help="Download a window, skipping what is stored")
     _add_common(p_dl)
     _add_window(p_dl)
     p_dl.add_argument("--workers", type=int, default=None, help="Parallel downloads (clamped to 10)")
@@ -166,7 +166,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     _add_common(p_sync)
     p_sync.set_defaults(func=_cmd_sync)
 
-    p_status = sub.add_parser("status", help="Catalog sync status + quarantine count")
+    p_status = sub.add_parser("status", help="Catalog sync status and quarantine count")
     _add_common(p_status)
     p_status.set_defaults(func=_cmd_status)
 

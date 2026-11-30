@@ -1,19 +1,7 @@
-# eumdac-store product config — MTG FCI Level 1c normal resolution (0 deg).
-#
-# Geostationary WMO-style name: commas, plus signs, hyphens, MTI1 satellite.
-# Three timestamps (creation, start, end) — only start/end are captured.
-#
-# Real name (from the Data Store):
-#   W_XX-EUMETSAT-Darmstadt,IMG+SAT,MTI1+FCI-1C-RRAD-FDHSI-FD--x-x---x_C_EUMT_20260811095314_IDPFI_OPE_20260811095007_20260811095939_N__O_0060_0000
-# downloaded as: <that>.zip
+# MTG FCI Level 1c normal resolution (0 deg).
+# e.g. W_XX-EUMETSAT-Darmstadt,IMG+SAT,MTI1+FCI-1C-RRAD-FDHSI-FD--x-x---x_C_EUMT_20260811095314_IDPFI_OPE_20260811095007_20260811095939_N__O_0060_0000.zip
 
 collection_id: EO:EUM:DAT:0662
 product_name: fci_l1c
 filename_glob: '*.zip'
 filename_pattern: 'W_XX-EUMETSAT-Darmstadt,IMG\+SAT,MTI(?P<sat>\d)\+FCI-1C-RRAD-FDHSI-FD--x-x---x_C_EUMT_\d{14}_IDPFI_OPE_(?P<start>\d{14})_(?P<end>\d{14})_N__O_\d{4}_\d{4}\.zip$'
-
-# Optional fields:
-# download_root_dir: <REQUIRED> — EUMDAC downloads root
-# max_workers: 10
-# max_retries: 3
-# quarantine_cooloff_hours: 2.0

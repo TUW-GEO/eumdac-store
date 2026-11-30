@@ -1,20 +1,7 @@
-# eumdac-store product config — Metop Near Real-Time Total Column (NTO).
-#
-# Polar L2 trace-gas product: satellite as text (METOPB/METOPC, not M0x),
-# single timestamp (start only — no end group, so end_ts is NULL).
-# Hyphen-heavy name.
-#
-# Real name (from the Data Store):
-#   S-O3M_GOME_O3-NO2-NO2Tropo-HCHO_L2_20260811135657_001_METOPC_40270_DLR_04
-# downloaded as: <that>.zip
+# Metop Near Real-Time Total Column (NTO).
+# e.g. S-O3M_GOME_O3-NO2-NO2Tropo-HCHO_L2_20260811135657_001_METOPC_40270_DLR_04.zip
 
 collection_id: EO:EUM:DAT:METOP:NTO
 product_name: metop_nto
 filename_glob: '*.zip'
 filename_pattern: 'S-O3M_GOME_[\w-]+_L2_(?P<start>\d{14})_\d{3}_(?P<sat>METOP[ABC])_\d+_DLR_\d{2}\.zip$'
-
-# Optional fields:
-# download_root_dir: <REQUIRED> — EUMDAC downloads root
-# max_workers: 10
-# max_retries: 3
-# quarantine_cooloff_hours: 2.0

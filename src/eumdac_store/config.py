@@ -27,8 +27,8 @@ class StoreConfig(BaseSettings):
     # fsspec options for a URL root, e.g. {profile: ..., endpoint_url: ...}; s3fs
     # also reads AWS_PROFILE / AWS_ENDPOINT_URL / AWS_* keys from the environment.
     storage_options: dict[str, Any] = {}
-    # The DuckDB catalog is a local cache of the root's listing, rebuilt on every sync.
-    # Default: $XDG_CACHE_HOME/eumdac-store/<root without scheme or leading />/catalog.duckdb.
+    # A local cache of the root's listing, rebuilt on every sync. Default:
+    # $XDG_CACHE_HOME/eumdac-store/<root without scheme or leading />/catalog.duckdb
     catalog_file: Optional[Path] = None
     product_name: str
     filename_glob: str
@@ -90,7 +90,7 @@ class StoreConfig(BaseSettings):
         if not self.product_name.isidentifier():
             raise ValueError(
                 f"product_name {self.product_name!r} must be a valid identifier "
-                "— ducats uses it raw as a SQL table name"
+                "(it is the catalog table name)"
             )
         return self
 

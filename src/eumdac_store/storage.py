@@ -2,13 +2,9 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 TU Wien
 # SPDX-FileContributor: For a full list of authors, see the AUTHORS file.
 
-"""Where the store lives: a local directory or an fsspec URL (``s3://bucket/prefix``).
-
-A local root is a plain :class:`pathlib.Path` and behaves exactly as before. A URL
-root is a :class:`upath.UPath`, which offers the same path API (``/``, ``exists``,
-``stat``, ``open``, ``rename``, ``glob``, ``unlink``) over the object store, so the
-fetcher, quarantine sidecars and catalog use one code path for both.
-"""
+"""The store root: a local :class:`pathlib.Path`, or a :class:`upath.UPath` for a URL
+such as ``s3://bucket/prefix``. Both have the same path API, so the rest of the code
+handles them alike."""
 
 from __future__ import annotations
 
@@ -38,9 +34,8 @@ def is_remote(path: StorePath) -> bool:
 def publish(partial: Path, final: StorePath) -> None:
     """Move a validated local partial file to its final place.
 
-    Local: an atomic rename in the same directory. Remote: one upload — an object
-    is only visible once its PUT (or multipart upload) completes, so a reader never
-    sees a half-written file.
+    Local: an atomic rename. Remote: one upload; the object appears only when it
+    completes.
     """
     if is_remote(final):
         final.fs.put_file(str(partial), final.path)

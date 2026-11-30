@@ -1,21 +1,8 @@
-# eumdac-store product config — Sentinel-3 OLCI Level 1B Full Resolution (NRT).
-#
-# Polar: S3A/S3B satellite letter, three timestamps (start, end, processing)
-# with a T separator — needs filename_ts_format='%Y%m%dT%H%M%S'. Product id
-# ends in .SEN3, downloaded as <id>.zip.
-#
-# Real name (from the Data Store):
-#   S3A_OL_1_EFR____20260811T101042_20260811T101235_20260811T133722_0113_142_336_1260_MAR_O_NR_004.SEN3
-# downloaded as: <that>.zip
+# Sentinel-3 OLCI Level 1B Full Resolution (NRT).
+# e.g. S3A_OL_1_EFR____20260811T101042_20260811T101235_20260811T133722_0113_142_336_1260_MAR_O_NR_004.SEN3.zip
 
 collection_id: EO:EUM:DAT:0409
 product_name: olci_l1b
 filename_glob: '*.zip'
 filename_pattern: '(?P<sat>S3[AB])_OL_1_EFR____(?P<start>\d{8}T\d{6})_(?P<end>\d{8}T\d{6})_\d{8}T\d{6}_\d{4}_\d{3}_\d{3}_\d{4}_[A-Z]{3}_O_[A-Z]{2}_\d{3}\.SEN3\.zip$'
 filename_ts_format: '%Y%m%dT%H%M%S'
-
-# Optional fields:
-# download_root_dir: <REQUIRED> — EUMDAC downloads root
-# max_workers: 10
-# max_retries: 3
-# quarantine_cooloff_hours: 2.0

@@ -1,7 +1,7 @@
 [project]
 name = "eumdac-store"
 dynamic = ["version"]
-description = "Robust EUMDAC downloader with integrity validation, quarantine, and a ducats-backed catalog, to a directory or a bucket"
+description = "Download EUMDAC products into a directory or an S3 bucket, with integrity checks, quarantine and a ducats catalog"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

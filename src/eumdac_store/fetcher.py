@@ -28,11 +28,10 @@ _OWN_ENV_PREFIX = "EUMDAC_STORE_"
 
 
 def _eumdac_config_without_ours() -> None:
-    """Build eumdac's shared config from the environment minus our own variables.
+    """Build eumdac's config without our own ``EUMDAC_*`` variables.
 
-    eumdac 4 reads every ``EUMDAC_*`` variable as a setting and warns "no matching config
-    key" for each one it doesn't know, which is all of ours (the credentials and the
-    ``EUMDAC_STORE_*`` config). Its own variables still apply.
+    eumdac 4 treats every ``EUMDAC_*`` variable as a setting and warns about the ones it
+    doesn't know.
     """
     try:
         from eumdac import config as eumdac_config

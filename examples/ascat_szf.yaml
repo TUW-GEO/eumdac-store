@@ -1,30 +1,9 @@
-# eumdac-store product config — ASCAT SZF raw zips from the EUMETSAT Data Store.
-#
-# The product-defining fields below are REQUIRED (StoreConfig has no product
-# defaults). Point --config at this file, copy it for another collection, or
-# set the same values as EUMDAC_STORE_* env vars.
+# ASCAT SZF Level 1b from the EUMETSAT Data Store. Field reference: README.md.
 
-# EUMDAC collection to search. Find ids in the EUMETSAT Data Store catalogue.
 collection_id: EO:EUM:DAT:METOP:ASCSZF1B
-
-# ducats product wiring:
-#   product_name      — ducats catalog table name for this product
-#   filename_glob     — which files in <product_name>/ the catalog globs
-#   filename_pattern  — regex for ducats's RegexExtractor; named groups
-#                       (?P<start>...)/(?P<end>...) become the temporal
-#                       bounds, any other named group a categorical column
 product_name: raw
 filename_glob: '*.zip'
 filename_pattern: 'ASCA_SZF_1B_(?P<sat>M\d{2})_(?P<start>\d{14})Z_(?P<end>\d{14})Z_.+\.zip$'
 
-# Optional fields (documented defaults):
-# download_root_dir: <REQUIRED> — EUMDAC downloads root; <product_name>/ holds
-#                    the zips.
-#                    Or a URL, e.g. s3://tuw-ascat-l1b/eumdac.
-# storage_options: {}  — fsspec options for a URL root, e.g.
-#                    {profile: tuw-ascat-l1b, endpoint_url: https://objects.eodc.eu}
-# catalog_file: derived — $XDG_CACHE_HOME/eumdac-store/<root>/catalog.duckdb, a
-#                    local cache of the listing (rebuilt on every sync)
-# max_workers: 10
-# max_retries: 3
-# quarantine_cooloff_hours: 2.0
+# download_root_dir: /data/eumdac or s3://bucket/prefix (required; often passed on the command line)
+# storage_options: {endpoint_url: https://objects.eodc.eu}
