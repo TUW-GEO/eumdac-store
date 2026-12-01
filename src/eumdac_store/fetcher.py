@@ -76,6 +76,11 @@ from .integrity import (
 )
 
 
+def _transient_status(status) -> bool:
+    """An HTTP status worth retrying: rate limited, timed out or a server error."""
+    return isinstance(status, int) and (status in (408, 429) or status >= 500)
+
+
 class EumdacFetcher:
     def __init__(self, config: StoreConfig, *, authenticate: bool = True):
         self.config = config
@@ -282,7 +287,21 @@ class EumdacFetcher:
                         e.reason,
                     )
             except ProductError as e:
-                self.logger.error("Product error for %s: %s", product_id, e.msg)
+                # eumdac wraps HTTP errors; rate limits and server errors pass
+                status = (e.extra_info or {}).get("status")
+                if _transient_status(status) and attempt < max_retries - 1:
+                    wait_time = 2**attempt
+                    self.logger.warning(
+                        "HTTP %s for %s, attempt %d/%d. Retrying in %ds...",
+                        status,
+                        product_id,
+                        attempt + 1,
+                        max_retries,
+                        wait_time,
+                    )
+                    time.sleep(wait_time)
+                    continue
+                self.logger.error("Product error for %s: %s", product_id, e)
                 return None
 
         if last_corrupt_reason is not None:
@@ -317,7 +336,7 @@ class EumdacFetcher:
                     with open(partial_path, mode="wb") as fdst:
                         shutil.copyfileobj(fsrc, fdst, length=1024 * 1024)
             except ProductError as e:
-                self.logger.error("Error opening product: %s", e.msg)
+                self.logger.error("Error opening product: %s", e)
                 raise
 
             ok, kind, reason = zip_is_valid(

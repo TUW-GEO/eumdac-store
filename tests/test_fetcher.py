@@ -12,6 +12,8 @@ import pytest
 import urllib3.exceptions
 
 from eumdac_store import fetcher as fetcher_mod
+from eumdac.product import ProductError
+
 from eumdac_store.fetcher import CorruptDownloadError
 from eumdac_store.integrity import quarantine_path
 
@@ -156,6 +158,39 @@ def test_retry_quarantines_after_persistent_corruption(fetcher, monkeypatch):
     assert payload_json["attempts"] == 3
     assert payload_json["kind"] == "size"
     assert "size" in payload_json["reason"]
+
+
+class _FailsFirst(StubProduct):
+    """Raises ProductError with ``status`` on the first ``fails`` opens."""
+
+    def __init__(self, *args, status, fails=1, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.status, self.fails, self.opens = status, fails, 0
+
+    def open(self):
+        self.opens += 1
+        if self.opens <= self.fails:
+            raise ProductError("Could not download", {"status": self.status})
+        return super().open()
+
+
+def test_retry_recovers_from_rate_limit(fetcher, monkeypatch):
+    product = _FailsFirst(name_for(JAN_1), JAN_1, payload=make_zip_bytes(kib=4), status=429)
+    monkeypatch.setattr(fetcher_mod.time, "sleep", lambda *_: None)
+
+    result = fetcher._fetch_single_product_with_retry(product, str(product), max_retries=3)
+    assert result is not None
+    assert product.opens == 2
+
+
+def test_no_retry_on_client_error(fetcher, monkeypatch, caplog):
+    product = _FailsFirst(name_for(JAN_1), JAN_1, payload=make_zip_bytes(kib=4), status=404)
+    monkeypatch.setattr(fetcher_mod.time, "sleep", lambda *_: None)
+
+    result = fetcher._fetch_single_product_with_retry(product, str(product), max_retries=3)
+    assert result is None
+    assert product.opens == 1
+    assert "Could not download" in caplog.text
 
 
 def test_retry_recovers_from_urllib3_protocol_error_mid_stream(fetcher, monkeypatch):
