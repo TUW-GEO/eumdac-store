@@ -41,10 +41,13 @@ class StoreConfig(BaseSettings):
 
     # `gaps`: consecutive files of a group chain when the next starts between
     # gap_min_seconds and gap_max_seconds after the last one's end (SZF: 0-1 s).
+    # With gap_bucket_seconds, every bucket must be covered instead, with
+    # gap_max_seconds of tolerance (for files with only a start time in the name).
     # Groups default to the pattern's named groups other than start/end.
     gap_group_cols: Optional[list[str]] = None
     gap_min_seconds: float = 0.0
     gap_max_seconds: float = 1.0
+    gap_bucket_seconds: Optional[float] = None
 
     @field_validator("download_root_dir", mode="before")
     @classmethod

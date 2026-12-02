@@ -120,14 +120,14 @@ def _cmd_gaps(args: argparse.Namespace) -> None:
     if start is None and end is None and args.days is not None:
         end = datetime.datetime.now(datetime.UTC)
         start = end - datetime.timedelta(days=args.days)
-    breaks = catalog.gaps(config, start=start, end=end)
+    found = catalog.gaps(config, start=start, end=end)
     window = f"{start.isoformat() if start else '-'} .. {end.isoformat() if end else '-'}"
     groups = ",".join(catalog.gap_group_cols(config)) or "-"
-    print(f"gaps in {config.product_dir} by {groups}, window {window}: {len(breaks)}")
-    for b in breaks:
-        group = "/".join(str(v) for v in b.group) or "-"
-        print(f"  {b.kind} {group} {b.end_ts:%Y-%m-%dT%H:%M:%S} -> {b.next_start_ts:%Y-%m-%dT%H:%M:%S} ({b.delta})")
-    if breaks:
+    print(f"gaps in {config.product_dir} by {groups}, window {window}: {len(found)}")
+    for g in found:
+        group = "/".join(str(v) for v in g.group) or "-"
+        print(f"  {g.kind} {group} {g.start:%Y-%m-%dT%H:%M:%S} -> {g.end:%Y-%m-%dT%H:%M:%S} ({g.end - g.start})")
+    if found:
         raise SystemExit(4)
 
 

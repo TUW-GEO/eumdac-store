@@ -56,6 +56,7 @@ See `examples/`. Every field can also be set as `EUMDAC_STORE_<FIELD>`.
 | `quarantine_cooloff_hours` | 2.0 | |
 | `gap_group_cols` | the pattern's groups | for `gaps` |
 | `gap_min_seconds`, `gap_max_seconds` | 0, 1 | allowed gap between consecutive files |
+| `gap_bucket_seconds` | none | check that every bucket is covered instead (`gap_max_seconds` is the tolerance); for filenames with only a start time |
 
 For S3, credentials come from the usual AWS environment variables or
 `storage_options`. eumdac-store never deletes; use a bucket lifecycle rule

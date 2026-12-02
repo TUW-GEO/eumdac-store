@@ -98,7 +98,7 @@ def test_gaps_reports_breaks_per_satellite_in_window(config):
         _szf("M03", "20261126014159", "20261126032359"),  # chains (0 s)
     )
     breaks = catalog.gaps(config)
-    assert [(b.kind, b.group, b.end_ts) for b in breaks] == [
+    assert [(b.kind, b.group, b.start) for b in breaks] == [
         ("gap", ("M01",), dt.datetime(2026, 11, 26, 3, 23, 59))
     ]
     assert catalog.gaps(config, start=dt.datetime(2026, 11, 26, 4, tzinfo=dt.UTC)) == []
@@ -121,3 +121,37 @@ def test_gaps_cli_exits_4_on_a_gap(config, monkeypatch):
     _touch(config)  # no-op; a chained archive exits 0
     monkeypatch.setattr(cli, "_load_config", lambda args: config.model_copy(update={"gap_max_seconds": 99999}))
     cli.main(["gaps"])
+
+
+def test_gaps_by_bucket_for_start_only_filenames(config):
+    import datetime as dt
+
+    config = config.model_copy(update={
+        "filename_pattern": r"X_(?P<sat>M\d{2})_(?P<start>\d{14})\.zip$",
+        "gap_bucket_seconds": 3600,
+    })
+    _touch(config, "X_M01_20261126000500.zip", "X_M01_20261126010500.zip", "X_M01_20261126040500.zip")
+    found = catalog.gaps(config)
+    assert [(g.kind, g.group, g.start, g.end) for g in found] == [
+        ("missing", ("M01",), dt.datetime(2026, 11, 26, 2), dt.datetime(2026, 11, 26, 4))
+    ]
+    assert catalog.gaps(config, start=dt.datetime(2026, 11, 26, 4, tzinfo=dt.UTC)) == []
+    # contiguity mode can't see these gaps: no end times to chain
+    assert catalog.gaps(config.model_copy(update={"gap_bucket_seconds": None})) == []
+
+
+def test_gaps_by_bucket_with_start_and_end(config):
+    import datetime as dt
+
+    _touch(
+        config,
+        _szf("M01", "20261126000000", "20261126014159"),
+        _szf("M01", "20261126014200", "20261126032359"),
+        _szf("M01", "20261126050000", "20261126064159"),
+    )
+    found = catalog.gaps(config.model_copy(update={"gap_bucket_seconds": 3600}))
+    assert [(g.kind, g.start, g.end) for g in found] == [
+        ("partial", dt.datetime(2026, 11, 26, 3), dt.datetime(2026, 11, 26, 4)),
+        ("missing", dt.datetime(2026, 11, 26, 4), dt.datetime(2026, 11, 26, 5)),
+        ("partial", dt.datetime(2026, 11, 26, 6), dt.datetime(2026, 11, 26, 7)),  # ends 06:41:59
+    ]

@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 from ducats.catalog import open_catalog, sync_product
-from ducats.queries import ContiguityBreak, find_contiguity_gaps
+from ducats.queries import find_contiguity_gaps, find_coverage_gaps
 from ducats.extract import RegexExtractor
 from ducats.registry import ProductConfig
 
@@ -93,14 +94,35 @@ def gap_group_cols(config: StoreConfig) -> list[str]:
     return [n for n in names if n not in ("start", "end")]
 
 
+@dataclass(frozen=True)
+class Gap:
+    """A stretch the stored files don't cover, for one group (e.g. one satellite).
+
+    ``kind`` is ``gap`` or ``overlap`` between two consecutive files (``start`` is the
+    first one's end, ``end`` the next one's start), or ``missing`` or ``partial`` for
+    buckets (``start`` of the first bucket to ``end`` of the last).
+    """
+
+    group: tuple
+    kind: str
+    start: datetime
+    end: datetime
+
+
 def gaps(
     config: StoreConfig,
     *,
     start: Optional[datetime] = None,
     end: Optional[datetime] = None,
     resync: bool = True,
-) -> list[ContiguityBreak]:
-    """Breaks in the chain of stored files whose gap begins in ``[start, end)``.
+) -> list[Gap]:
+    """Gaps in the stored files within ``[start, end)``: breaks that begin in it, or the
+    part of missing and partial buckets inside it.
+
+    Without ``gap_bucket_seconds``, consecutive files of a group must chain (the next
+    starts ``gap_min_seconds`` to ``gap_max_seconds`` after the last one ends). With
+    it, every bucket between a group's first and last file must be covered, with
+    ``gap_max_seconds`` of tolerance; a file without an end time covers its bucket.
 
     Syncs the catalog first. Times are naive UTC, as ducats stores them.
     """
@@ -109,24 +131,46 @@ def gaps(
         product = raw_product(config)
         if resync:
             sync_product(con, product)
-        reports = find_contiguity_gaps(
-            con,
-            product.name,
-            gap_group_cols(config),
-            min_gap=timedelta(seconds=config.gap_min_seconds),
-            max_gap=timedelta(seconds=config.gap_max_seconds),
-        )
+        groups = gap_group_cols(config)
+        if config.gap_bucket_seconds:
+            bucket = timedelta(seconds=config.gap_bucket_seconds)
+            reports = find_coverage_gaps(
+                con, product.name, groups, bucket=bucket,
+                tolerance=timedelta(seconds=config.gap_max_seconds),
+            )
+            found = [
+                Gap(r.group, kind, lo, hi + bucket)
+                for r in reports
+                for kind, ranges in (("missing", r.missing_ranges), ("partial", r.partial_ranges))
+                for lo, hi in ranges
+            ]
+        else:
+            reports = find_contiguity_gaps(
+                con,
+                product.name,
+                groups,
+                min_gap=timedelta(seconds=config.gap_min_seconds),
+                max_gap=timedelta(seconds=config.gap_max_seconds),
+            )
+            found = [Gap(b.group, b.kind, b.end_ts, b.next_start_ts) for r in reports for b in r.breaks]
     finally:
         con.close()
     if resync:
         _remove_root_catalog(config)
     start, end = _naive_utc(start), _naive_utc(end)
-    return [
-        b
-        for r in reports
-        for b in r.breaks
-        if (start is None or b.end_ts >= start) and (end is None or b.end_ts < end)
-    ]
+    if config.gap_bucket_seconds:
+        # buckets: the part of each range inside the window
+        found = [
+            Gap(g.group, g.kind, max(g.start, start or g.start), min(g.end, end or g.end))
+            for g in found
+            if (start is None or g.end > start) and (end is None or g.start < end)
+        ]
+    else:
+        # breaks: those that begin in the window
+        found = [
+            g for g in found if (start is None or g.start >= start) and (end is None or g.start < end)
+        ]
+    return sorted(found, key=lambda g: (g.group, g.start))
 
 
 def _naive_utc(t: Optional[datetime]) -> Optional[datetime]:

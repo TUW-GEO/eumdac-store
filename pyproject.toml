@@ -21,7 +21,7 @@ dependencies = [
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
     "pyyaml>=6.0",
-    "ducats>=0.2",
+    "ducats>=0.3",
     "universal-pathlib>=0.2",
     "s3fs>=2024.6",
 ]
